@@ -98,6 +98,7 @@ add_source_directory(${CMAKE_PROJECT_NAME}
 
 # MARK: Global Sources
 add_source_directory(${CMAKE_PROJECT_NAME} app/tasks)
+add_source_directory(${CMAKE_PROJECT_NAME} app/utils)
 
 # Select the supporting application/device modules.
 if(FIRMWARE STREQUAL "bms")

@@ -66,26 +66,27 @@
 #define LTC6811_MD_7KHZ 2u  /* normal, all cells ~2.3 ms */
 #define LTC6811_MD_26HZ 3u  /* filtered */
 
-typedef enum {
-    LTC6811_OK = 0,
-    LTC6811_ERR_SPI,
-    LTC6811_ERR_PEC,
-    LTC6811_ERR_ARG,
-    LTC6811_ERR_SELFTEST
+typedef enum
+{
+  LTC6811_OK = 0,
+  LTC6811_ERR_SPI,
+  LTC6811_ERR_PEC,
+  LTC6811_ERR_ARG,
+  LTC6811_ERR_SELFTEST
 } ltc6811_status_t;
 
-typedef struct {
-    SPI_HandleTypeDef *hspi;
-    GPIO_TypeDef *cs_port;
-    uint16_t cs_pin;
-    uint8_t n_ic;           /* ICs in the daisy chain */
-    uint8_t comm_seen;      /* 0 until first transaction */
-    uint32_t last_comm_cyc; /* DWT->CYCCNT at last CSB rise */
+typedef struct
+{
+  SPI_HandleTypeDef *hspi;
+  GPIO_TypeDef *cs_port;
+  uint16_t cs_pin;
+  uint8_t n_ic;           /* ICs in the daisy chain */
+  uint8_t comm_seen;      /* 0 until first transaction */
+  uint32_t last_comm_cyc; /* DWT->CYCCNT at last CSB rise */
 } ltc6811_t;
 
 ltc6811_status_t ltc6811_init(
-    ltc6811_t *d, SPI_HandleTypeDef *hspi, GPIO_TypeDef *cs_port, uint16_t cs_pin, uint8_t n_ic
-);
+  ltc6811_t *d, SPI_HandleTypeDef *hspi, GPIO_TypeDef *cs_port, uint16_t cs_pin, uint8_t n_ic);
 
 uint16_t ltc6811_pec15(const uint8_t *data, size_t len);
 
@@ -98,8 +99,7 @@ ltc6811_write_group(ltc6811_t *d, uint16_t cmd, const uint8_t data[][LTC6811_REG
 
 /* pec_fail_mask: bit i set => IC i failed PEC. Returns LTC6811_ERR_PEC if non-zero. */
 ltc6811_status_t ltc6811_read_group(
-    ltc6811_t *d, uint16_t cmd, uint8_t data[][LTC6811_REG_BYTES], uint16_t *pec_fail_mask
-);
+  ltc6811_t *d, uint16_t cmd, uint8_t data[][LTC6811_REG_BYTES], uint16_t *pec_fail_mask);
 
 /* cv[ic][cell], raw counts (x100 uV). Invalid ICs are set to 0xFFFF. */
 ltc6811_status_t
@@ -110,8 +110,7 @@ ltc6811_status_t ltc6811_selftest_cells(ltc6811_t *d);
 
 /* Build CFGR0..5. vuv/ovv in mV (0 disables the compare), dcc = discharge mask (bit0 = cell 1) */
 void ltc6811_pack_cfga(
-    uint8_t cfg[LTC6811_REG_BYTES], uint8_t refon, uint8_t adcopt, uint16_t vuv_mV, uint16_t vov_mV,
-    uint16_t dcc_mask, uint8_t dcto
-);
+  uint8_t cfg[LTC6811_REG_BYTES], uint8_t refon, uint8_t adcopt, uint16_t vuv_mV, uint16_t vov_mV,
+  uint16_t dcc_mask, uint8_t dcto);
 
 #endif
