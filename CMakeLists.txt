@@ -22,7 +22,6 @@ message(STATUS "Build type: ${CMAKE_BUILD_TYPE}")
 
 add_executable(${CMAKE_PROJECT_NAME})
 
-add_subdirectory(cmake/stm32cubemx)
 
 # Function to allow adding a whole source directory
 function(add_source_directory target directory)
@@ -57,20 +56,53 @@ endif()
 
 message(STATUS "Selected firmware: ${FIRMWARE}")
 
+# Include firmware directory
 target_include_directories(${CMAKE_PROJECT_NAME} PRIVATE
     "${CMAKE_CURRENT_SOURCE_DIR}/firmware"
 )
+
+# Make firmware defined variable
+string(TOUPPER "${FIRMWARE}" FIRMWARE_UPPER)
+
+target_compile_definitions(${CMAKE_PROJECT_NAME} PRIVATE
+    "FW_${FIRMWARE_UPPER}"
+)
+
+
+# Set board selection variable
+set(BOARD "master" CACHE STRING "Target board")
+
+set_property(CACHE BOARD PROPERTY STRINGS
+    master
+    nucleo_g474re
+)
+
+if(NOT BOARD MATCHES "^(master|nucleo_g474re)$")
+    message(FATAL_ERROR "Unknown BOARD: ${BOARD}")
+endif()
+
+message(STATUS "Selected board: ${BOARD}")
+
+# Add Board subdirectory
+add_subdirectory("board/${BOARD}")
+
+target_include_directories(${CMAKE_PROJECT_NAME} PRIVATE
+    "${CMAKE_CURRENT_SOURCE_DIR}/board"
+)
+
 
 # Collect files only from the selected firmware directory.
 add_source_directory(${CMAKE_PROJECT_NAME}
     "firmware/${FIRMWARE}"
 )
 
+# MARK: Global Sources
+add_source_directory(${CMAKE_PROJECT_NAME} app/tasks)
+
 # Select the supporting application/device modules.
 if(FIRMWARE STREQUAL "bms")
     add_source_directory(${CMAKE_PROJECT_NAME} app/config)
     add_source_directory(${CMAKE_PROJECT_NAME} app/control)
-    add_source_directory(${CMAKE_PROJECT_NAME} app/tasks)
 
     add_source_directory(${CMAKE_PROJECT_NAME} devices/ltc6811)
     add_source_directory(${CMAKE_PROJECT_NAME} devices/flash_chip)
@@ -81,6 +113,3 @@ elseif(FIRMWARE STREQUAL "peripheral_test")
     # Add your target test-runner and QuadSPI test sources here
     # when those files exist.
 endif()
-
-# Shared board support.
-add_source_directory(${CMAKE_PROJECT_NAME} board)
