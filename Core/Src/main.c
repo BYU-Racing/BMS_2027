@@ -86,6 +86,9 @@ int main(void)
 
   /* USER CODE BEGIN Init */
 
+  /* Set the Shutdown Pin to High at the begining. */
+  MX_GPIO_Init();
+  HAL_GPIO_WritePin(GPIOA, GPIO_PIN_0, GPIO_PIN_SET);
   /* USER CODE END Init */
 
   /* Configure the system clock */
