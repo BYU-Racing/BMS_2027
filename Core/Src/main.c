@@ -66,6 +66,7 @@ void MX_FREERTOS_Init(void);
 
 volatile bool can_msg_received = false;
 
+// MARK: Main
 /* USER CODE END 0 */
 
 /**
