@@ -95,7 +95,6 @@ void Control_Step(BmsContext *ctx, const BmsInputs *inputs, BmsOutputs *outputs)
       if (inputs->resetRequested)
       {
         ctx->state = BMS_STATE_IDLE;
-        TriggerShutdownCircuit();
       }
       break;
   }
