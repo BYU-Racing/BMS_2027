@@ -4,6 +4,3 @@ mx.scratch
 
 *.log
 CMakeUserPresets.json
-Docs/josh-ltc6811-roadmap.md
-tests/test_ltc_decode.c
-.gitignore
