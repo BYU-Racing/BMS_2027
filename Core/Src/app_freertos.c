@@ -92,6 +92,13 @@ const osThreadAttr_t WriteCANLines_attributes = {
   .priority = (osPriority_t) osPriorityBelowNormal3,
   .stack_size = 128 * 4
 };
+/* Definitions for ErrorLoggingTas */
+osThreadId_t ErrorLoggingTasHandle;
+const osThreadAttr_t ErrorLoggingTas_attributes = {
+  .name = "ErrorLoggingTas",
+  .priority = (osPriority_t) osPriorityLow,
+  .stack_size = 512 * 4
+};
 
 /* Private function prototypes -----------------------------------------------*/
 /* USER CODE BEGIN FunctionPrototypes */
@@ -104,6 +111,7 @@ void StartTaskDataLogging(void *argument);
 void StartBlinkyTask(void *argument);
 void StartReadCANLines(void *argument);
 void StartWriteCANLines(void *argument);
+void StartErrorLoggingTask(void *argument);
 
 void MX_FREERTOS_Init(void); /* (MISRA C 2004 rule 8.1) */
 
@@ -152,6 +160,9 @@ void MX_FREERTOS_Init(void) {
 
   /* creation of WriteCANLines */
   WriteCANLinesHandle = osThreadNew(StartWriteCANLines, NULL, &WriteCANLines_attributes);
+
+  /* creation of ErrorLoggingTas */
+  ErrorLoggingTasHandle = osThreadNew(StartErrorLoggingTask, NULL, &ErrorLoggingTas_attributes);
 
   /* USER CODE BEGIN RTOS_THREADS */
 #endif
@@ -294,6 +305,24 @@ void StartWriteCANLines(void *argument)
     osDelay(100);
   }
   /* USER CODE END StartWriteCANLines */
+}
+
+/* USER CODE BEGIN Header_StartErrorLoggingTask */
+/**
+* @brief Function implementing the ErrorLoggingTas thread.
+* @param argument: Not used
+* @retval None
+*/
+/* USER CODE END Header_StartErrorLoggingTask */
+void StartErrorLoggingTask(void *argument)
+{
+  /* USER CODE BEGIN StartErrorLoggingTask */
+  /* Infinite loop */
+  for(;;)
+  {
+    osDelay(1);
+  }
+  /* USER CODE END StartErrorLoggingTask */
 }
 
 /* Private application code --------------------------------------------------*/
