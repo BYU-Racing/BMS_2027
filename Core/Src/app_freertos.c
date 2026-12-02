@@ -29,6 +29,8 @@
 /* USER CODE BEGIN Includes */
 #include "app_bridge.h"
 #include "board.h"
+#include "SafetyCircuit.h"
+
 /* USER CODE END Includes */
 
 /* Private typedef -----------------------------------------------------------*/
@@ -48,6 +50,10 @@
 
 /* Private variables ---------------------------------------------------------*/
 /* USER CODE BEGIN Variables */
+
+// I'm not sure if this is the right spot
+// But gives us a global variable to store the reason for the shutdown
+extern ShutDownReason shutdownReason;
 
 /* USER CODE END Variables */
 /* Definitions for ControlTask */
@@ -318,9 +324,23 @@ void StartErrorLoggingTask(void *argument)
 {
   /* USER CODE BEGIN StartErrorLoggingTask */
   /* Infinite loop */
+  
+  // Wait for the flag to start the task.     
+    osThreadFlagsWait(
+        0x01,
+        osFlagsWaitAny,
+        osWaitForever
+    );
+    
+  // Get the reason for the shutdown
+  ShutdownReason reason = shutdownReason;
+
   for(;;)
   {
-    osDelay(1);
+
+    //Log messages to the CAN Line
+    delay_ms(1);
+
   }
   /* USER CODE END StartErrorLoggingTask */
 }

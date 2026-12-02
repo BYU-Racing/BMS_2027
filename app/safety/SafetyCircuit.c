@@ -1,8 +1,24 @@
 #include "SafetyCircuit.h"
 #include "stm32g4xx_hal.h"
 
+// USER CODE BEGIN Includes
+// Get the error logging task handle
+extern osThreadId_t SafetyTaskHandle;
 
+//Set up global variable
+ShutDownReason shutdownReason;
 
 void TriggerShutdown(enum ShutDownReason reason) {
+  
+  //Trigger the shutdown Circuit.
   HAL_GPIO_WritePin(GPIOA, GPIO_PIN_1, GPIO_PIN_RESET);
+
+  //Store the reason for the shutdown.
+  shutdownReason = reason;
+
+  //Wake logging task
+  if (SafetyLoggingTaskHandle != NULL)
+  {
+      osThreadFlagsSet(SafetyLoggingTaskHandle, 0x01);
+  }
 }
