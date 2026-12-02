@@ -2,12 +2,19 @@
 #include "can_buses.h"
 #include "can_bus.h"
 #include "can_parser.hpp"
+#include <utility>
 
 CanParser parser;
+
+namespace
+{
+  std::unordered_map<uint32_t, SignalMap> receivedMessages;
+}
 
 extern "C" void app_init()
 {
   parser = CanParser();
+  receivedMessages.clear();
 }
 
 extern "C" void app_ControlTask()
@@ -23,11 +30,10 @@ extern "C" void app_ReadCANLines()
   CAN_message_t rmsg;
   while (can_bus_read(&MotorCAN, &rmsg))
   {
-    //TODO: Process messages
     auto res = parser.parse_frame(rmsg);
     if (res.has_value())
     {
-      SignalMap sigs = *(res);
+      receivedMessages.insert_or_assign(rmsg.id, std::move(*res));
     }
   }
 }
