@@ -45,16 +45,16 @@ VAL_TABLE_ Write_Success 0 "Not Written" 1 "Success" ;
 VAL_TABLE_ Read_Write 0 "Read" 1 "Write" ;
 
 BO_ 288 GPSPos: 8 AVA
- SG_ longitude : 0|32@1- (1,0) [-180|180] "deg" Vector__XXX
- SG_ latitude : 32|32@1- (1,0) [-90|90] "deg" Vector__XXX
+ SG_ longitude : 0|32@1- (1e-7,0) [-180|180] "deg" Vector__XXX
+ SG_ latitude : 32|32@1- (1e-7,0) [-90|90] "deg" Vector__XXX
 
 BO_ 289 GPSPosAuxiliary: 8 AVA
- SG_ GPSHorizAccuracy : 0|32@1- (1,0) [-3.4028234663852886e+38|3.4028234663852886e+38] "m" Vector__XXX
- SG_ GPSElevation : 32|32@1- (1,0) [-3.4028234663852886e+38|3.4028234663852886e+38] "m" Vector__XXX
+ SG_ GPSHorizAccuracy : 0|32@1+ (1,0) [0|3.4028234663852886e+38] "m" Vector__XXX
+ SG_ GPSElevation : 32|32@1+ (1,0) [-3.4028234663852886e+38|3.4028234663852886e+38] "m" Vector__XXX
 
 BO_ 290 GPSSpeedDirection: 8 AVA
- SG_ GPSGroundSpeed : 0|32@1- (1,0) [-3.4028234663852886e+38|3.4028234663852886e+38] "m/s" Vector__XXX
- SG_ GPSHeading : 32|32@1- (1,0) [-3.4028234663852886e+38|3.4028234663852886e+38] "deg" Vector__XXX
+ SG_ GPSGroundSpeed : 0|32@1+ (1,0) [-3.4028234663852886e+38|3.4028234663852886e+38] "m/s" Vector__XXX
+ SG_ GPSHeading : 32|32@1+ (1,0) [-3.4028234663852886e+38|3.4028234663852886e+38] "deg" Vector__XXX
 
 BO_ 291 GPSStatus: 8 AVA
  SG_ GPSRTKStatus : 0|8@1+ (1,0) [0|255] "" Vector__XXX
@@ -319,10 +319,6 @@ SIG_VALTYPE_ 266 CoolantTempB : 1;
 SIG_VALTYPE_ 267 ECUBoardTemp : 1;
 
 SIG_VALTYPE_ 267 ECUChipTemp : 1;
-
-SIG_VALTYPE_ 288 longitude : 1;
-
-SIG_VALTYPE_ 288 latitude : 1;
 
 SIG_VALTYPE_ 289 GPSHorizAccuracy : 1;
 

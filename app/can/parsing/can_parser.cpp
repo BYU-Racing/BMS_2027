@@ -50,6 +50,10 @@ std::optional<SignalMap> CanParser::parse_frame(const CAN_message_t &frame) {
     auto iter = msgMap.find(frame.id);
     if (iter != msgMap.end()) {
         const dbcppp::IMessage *message = iter->second;
+        if (frame.len != message->MessageSize()) {
+            std::cerr << "Err: Message " << message->Name() << " needs length "
+                      << message->MessageSize() << ", frame has length " << frame.len << "\n";
+        }
 
         // Check if there is a MUX'ed signal selector here, take the first one
         const dbcppp::ISignal *mux_selector = nullptr;

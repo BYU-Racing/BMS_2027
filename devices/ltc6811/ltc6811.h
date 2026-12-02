@@ -33,4 +33,4 @@ typedef struct
 
 void ltc6811_send_cmd(uint16_t command);
 void ltc6811_read_group(uint16_t command, Ltc6811Data data);
-void ltc6811_wrtie_group(uint16_t command, Ltc6811Data data);
+void ltc6811_write_group(uint16_t command, Ltc6811Data data);
