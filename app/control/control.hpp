@@ -51,10 +51,13 @@ struct BmsContext {
 
 class ControlLogic {
   public:
+    ControlLogic(BmsContext ctx);
+
     /* One 10 ms step; outputs describe the resulting state. */
     void control_step(const BmsInputs &inputs, BmsOutputs &outputs);
   private:
     BmsContext ctx;
 
     void enter_idle();
+    void trigger_fault(ShutDownReason reason);
 };

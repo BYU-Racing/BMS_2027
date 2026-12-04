@@ -1,4 +1,5 @@
 #include "control.hpp"
+#include "SafetyCircuit.h"
 
 static bool connections_ready(const BmsInputs &inputs) {
     return inputs.isoSpiConnected && inputs.canConnected;
@@ -10,9 +11,18 @@ static bool operating_inputs_good(const BmsInputs &inputs) {
            inputs.voltagesGood && inputs.tempsGood;
 }
 
+ControlLogic::ControlLogic(BmsContext ctx) : ctx(ctx) {
+
+}
+
 void ControlLogic::enter_idle() {
     ctx.state = BMS_STATE_IDLE;
     ctx.idleRetryTicks = 0;
+}
+
+void ControlLogic::trigger_fault(ShutDownReason reason) {
+  ctx.state = BMS_STATE_FAULT;
+  TriggerShutdown(reason);
 }
 
 void ControlLogic::control_step(const BmsInputs &inputs, BmsOutputs &outputs) {
