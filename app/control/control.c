@@ -1,4 +1,10 @@
 #include "control.h"
+#include "SafetyCircuit.h"
+
+static void Trigger_Fault(ShutDownReason reason) {
+  ctx->state = BMS_STATE_FAULT;
+  TriggerShutdown(reason);
+}
 
 void Control_Step(BmsContext *ctx, const BmsInputs *inputs, BmsOutputs *outputs) {
 
@@ -13,9 +19,9 @@ void Control_Step(BmsContext *ctx, const BmsInputs *inputs, BmsOutputs *outputs)
         if (inputs->isoSpiConnected && inputs->canConnected) {
             if (inputs->modulesPresent && inputs->tempSensorsPresent &&
                 inputs->voltageSensorsPresent) {
-                ctx->state = BMS_STATE_READY;
+                  ctx->state = BMS_STATE_READY;
             } else {
-                ctx->state = BMS_STATE_FAULT;
+              Trigger_Fault(MISSINGDATA);
             }
         } else {
             // retry timer
@@ -37,10 +43,11 @@ void Control_Step(BmsContext *ctx, const BmsInputs *inputs, BmsOutputs *outputs)
             if (inputs->chargingRequested) {
                 ctx->state = BMS_STATE_CHARGING;
             } else {
-                ctx->state = BMS_STATE_RUNNING;
+              safetyCircuit_Init();  
+              ctx->state = BMS_STATE_RUNNING;
             }
         } else {
-            ctx->state = BMS_STATE_FAULT;
+            Trigger_Fault(OVERVOLTAGE);
         }
         break;
 
@@ -50,7 +57,7 @@ void Control_Step(BmsContext *ctx, const BmsInputs *inputs, BmsOutputs *outputs)
         if (inputs->voltagesGood && inputs->tempsGood) {
             ctx->state = BMS_STATE_RUNNING;
         } else {
-            ctx->state = BMS_STATE_FAULT;
+            Trigger_Fault(OVERTEMPERATURE);
         }
         break;
 
@@ -60,7 +67,7 @@ void Control_Step(BmsContext *ctx, const BmsInputs *inputs, BmsOutputs *outputs)
         if (inputs->voltagesGood && inputs->tempsGood) {
             ctx->state = BMS_STATE_CHARGING;
         } else {
-            ctx->state = BMS_STATE_FAULT;
+            Trigger_Fault(OVERTEMPERATURE);
         }
         break;
 

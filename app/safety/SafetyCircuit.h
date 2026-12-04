@@ -34,3 +34,5 @@ typedef enum {
 //And log it on the CAN line. 
 void TriggerShutdown(enum ShutDownReason reason);
 
+void SafetyCircuit_Init(void);
+

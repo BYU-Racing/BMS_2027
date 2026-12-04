@@ -8,7 +8,7 @@ extern osThreadId_t SafetyTaskHandle;
 //Set up global variable
 ShutDownReason shutdownReason;
 
-void TriggerShutdown(enum ShutDownReason reason) {
+void TriggerShutdown(ShutDownReason reason) {
   
   //Trigger the shutdown Circuit.
   HAL_GPIO_WritePin(GPIOA, GPIO_PIN_1, GPIO_PIN_RESET);
@@ -21,4 +21,9 @@ void TriggerShutdown(enum ShutDownReason reason) {
   {
       osThreadFlagsSet(SafetyLoggingTaskHandle, 0x01);
   }
+}
+
+void SafetyCircuit_Init(void) {
+  //Set the shutdown pin to high to keep the circuit open.
+  HAL_GPIO_WritePin(GPIOA, GPIO_PIN_1, GPIO_PIN_SET);
 }
