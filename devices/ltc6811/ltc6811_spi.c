@@ -9,7 +9,7 @@ static uint16_t pec15Table[256];
 void DWT_Init(void)
 {
     CoreDebug->DEMCR |= CoreDebug_DEMCR_TRCENA_Msk; 
-    DWT->CYCCNT = 0; //reste the count to zero
+    DWT->CYCCNT = 0; //reset the count to zero
     DWT->CTRL |= DWT_CTRL_CYCCNTENA_Msk;
 }
 
