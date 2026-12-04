@@ -1,105 +1,94 @@
 #include "include/control.h"
 
+#include <stddef.h>
+
+static bool connections_ready(const BmsInputs *inputs) {
+    return inputs->isoSpiConnected && inputs->canConnected;
+}
+
+static bool operating_inputs_good(const BmsInputs *inputs) {
+    return connections_ready(inputs) && inputs->modulesPresent &&
+           inputs->tempSensorsPresent && inputs->voltageSensorsPresent &&
+           inputs->voltagesGood && inputs->tempsGood;
+}
+
+static void enter_idle(BmsContext *ctx) {
+    ctx->state = BMS_STATE_IDLE;
+    ctx->idleRetryTicks = 0;
+}
+
 void Control_Step(BmsContext *ctx, const BmsInputs *inputs, BmsOutputs *outputs) {
-    
-    //this switch statement decides the state
-    switch (ctx -> state) {
-
-        case BMS_STATE_IDLE:
-        //state changes to ready if everything is true
-        //if sensors are missing after connecting go to fault
-        //if still waiting in isoSPI or CAN stay in Idle and manage retry timer
-        //fill in outputs before this case ends: state, shutdown circuit, balancing
-            if (inputs -> isoSpiConnected && inputs -> canConnected){
-                if (inputs -> modulesPresent && inputs -> tempSensorsPresent && inputs ->voltageSensorsPresent){
-                    ctx -> state = BMS_STATE_READY;
-                } else {
-                    ctx -> state = BMS_STATE_FAULT;
-                }
-            } else {
-                //retry timer
-                //counts down to 0
-                if (ctx -> idleRetryTicks > 0){
-                    ctx -> idleRetryTicks--;
-                } else {
-                    //count from 10
-                    ctx -> idleRetryTicks = 10;
-                }
-            }
-            break;
-
-        case BMS_STATE_READY:
-        //if volatages or temps are bad state changes to fault
-        //if voltages and temps are good and charging is requested state changes to charging
-        //if voltages and temps are good and charging is not requested state changes to running
-            if (inputs -> voltagesGood && inputs -> tempsGood) {
-                if (inputs -> chargingRequested) {
-                    ctx -> state = BMS_STATE_CHARGING;
-                } else {
-                    ctx -> state = BMS_STATE_RUNNING;
-                }
-            } else {
-                ctx -> state = BMS_STATE_FAULT;
-            }
-            break;
-
-        case BMS_STATE_RUNNING:
-        //if voltages AND temps are good stay in Running
-        //if voltages OR temps are bad state changes to fault
-            if (inputs -> voltagesGood && inputs -> tempsGood){
-                ctx -> state = BMS_STATE_RUNNING;
-            } else {
-                ctx -> state = BMS_STATE_FAULT;
-            }
-            break;
-
-        case BMS_STATE_CHARGING:
-        //if voltages AND temps are good stay in Charging
-        //if voltages OR temps are bad state changes to fault
-            if (inputs -> voltagesGood && inputs -> tempsGood){
-                ctx -> state = BMS_STATE_CHARGING;
-            } else {
-                ctx -> state = BMS_STATE_FAULT;
-            }
-            break;
-
-        //QUESTION: What happens when charging is done? Are the only state options staying in charging or moving to fault?
-
-        case BMS_STATE_FAULT:
-            if (inputs -> resetRequested) {
-                ctx -> state = BMS_STATE_IDLE;
-            }
-            break;
+    if (outputs != NULL) {
+        *outputs = (BmsOutputs){ .state = BMS_STATE_FAULT };
     }
 
-    //QUESTION: which states are safe to balance in?
+    if (ctx == NULL || inputs == NULL || outputs == NULL) {
+        if (ctx != NULL) {
+            ctx->state = BMS_STATE_FAULT;
+            ctx->idleRetryTicks = 0;
+        }
+        return;
+    }
 
-    //this switch statement decides the outputs
     switch (ctx->state) {
         case BMS_STATE_IDLE:
-            outputs -> state = ctx -> state;
-            outputs -> shutdownCircuitClosed = false;
-            outputs -> canBalance = false;
+            if (ctx->idleRetryTicks > 0) {
+                ctx->idleRetryTicks--;
+                if (ctx->idleRetryTicks > 0) {
+                    break;
+                }
+            }
+
+            if (!connections_ready(inputs)) {
+                ctx->idleRetryTicks = BMS_IDLE_RETRY_TICKS;
+            } else if (!operating_inputs_good(inputs)) {
+                ctx->state = BMS_STATE_FAULT;
+            } else {
+                ctx->state = BMS_STATE_READY;
+            }
             break;
+
         case BMS_STATE_READY:
-            outputs -> state = ctx -> state;
-            outputs -> shutdownCircuitClosed = true;
-            outputs -> canBalance = true;
+            if (!operating_inputs_good(inputs)) {
+                ctx->state = BMS_STATE_FAULT;
+            } else {
+                ctx->state = inputs->chargingRequested ?
+                    BMS_STATE_CHARGING : BMS_STATE_RUNNING;
+            }
             break;
+
         case BMS_STATE_RUNNING:
-            outputs -> state = ctx -> state;
-            outputs -> shutdownCircuitClosed = true;
-            outputs -> canBalance = true;
+            if (!operating_inputs_good(inputs)) {
+                ctx->state = BMS_STATE_FAULT;
+            } else if (inputs->chargingRequested) {
+                enter_idle(ctx);
+            }
             break;
+
         case BMS_STATE_CHARGING:
-            outputs -> state = ctx -> state;
-            outputs -> shutdownCircuitClosed = true;
-            outputs -> canBalance = true;
+            if (!operating_inputs_good(inputs)) {
+                ctx->state = BMS_STATE_FAULT;
+            } else if (!inputs->chargingRequested) {
+                enter_idle(ctx);
+            }
             break;
+
         case BMS_STATE_FAULT:
-            outputs -> state = ctx -> state;
-            outputs -> shutdownCircuitClosed = false;
-            outputs -> canBalance = false;
+            if (inputs->resetRequested) {
+                enter_idle(ctx);
+            }
+            break;
+
+        default:
+            ctx->state = BMS_STATE_FAULT;
+            ctx->idleRetryTicks = 0;
             break;
     }
+
+    /* Outputs reflect transitions, including faults, in the same step. */
+    outputs->state = ctx->state;
+    outputs->shutdownCircuitClosed = ctx->state == BMS_STATE_READY ||
+                                    ctx->state == BMS_STATE_RUNNING ||
+                                    ctx->state == BMS_STATE_CHARGING;
+    outputs->canBalance = ctx->state == BMS_STATE_CHARGING;
 }

@@ -46,9 +46,12 @@ void Balance_ComputeRequest(const BmsOutputs *outputs,
 }
 
 bool Balance_Step(const BmsOutputs *outputs, uint16_t minCellDelta_mV) {
-    PackReadings pack = { 0 };
     BalanceRequest request = { 0 };
+    if (outputs == NULL || !outputs->canBalance) {
+        return Ltc6811Driver_ApplyBalanceRequest(&request) == LTC6811_DRIVER_OK;
+    }
 
+    PackReadings pack = { 0 };
     const Ltc6811DriverStatus readStatus =
         Ltc6811Driver_ReadPackReadings(&pack);
 
@@ -60,11 +63,8 @@ bool Balance_Step(const BmsOutputs *outputs, uint16_t minCellDelta_mV) {
 
     Balance_ComputeRequest(outputs, &pack, minCellDelta_mV, &request);
 
-    /* Includes an all-off request when FSM permission is false. */
     const Ltc6811DriverStatus applyStatus =
         Ltc6811Driver_ApplyBalanceRequest(&request);
     return readStatus == LTC6811_DRIVER_OK &&
            applyStatus == LTC6811_DRIVER_OK;
 }
-
- 

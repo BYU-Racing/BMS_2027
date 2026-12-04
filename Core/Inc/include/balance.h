@@ -24,7 +24,7 @@ void Balance_ComputeRequest(const BmsOutputs *outputs,
                             BalanceRequest *request);
 
 /*
- * Reads a snapshot, computes masks, and sends them to the driver.
- * Returns true when both the read and apply operations succeed.
+ * Without FSM permission, sends an all-off request immediately. Otherwise reads
+ * the pack and applies the computed masks. Returns true if all driver calls succeed.
  */
 bool Balance_Step(const BmsOutputs *outputs, uint16_t minCellDelta_mV);
