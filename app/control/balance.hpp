@@ -3,8 +3,8 @@
 #include <stdbool.h>
 #include <stdint.h>
 
-#include "include/bms_data.h"
-#include "include/control.h"
+#include "bms_data.h"
+#include "control.hpp"
 
 /*
  * Per-module bleed masks: bits 0..11 map to cells 1..12; upper bits are zero.

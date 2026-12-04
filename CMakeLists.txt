@@ -99,7 +99,13 @@ add_source_directory(${CMAKE_PROJECT_NAME}
 # MARK: Global Sources
 add_source_directory(${CMAKE_PROJECT_NAME} app/tasks)
 add_source_directory(${CMAKE_PROJECT_NAME} app/utils)
+add_source_directory(${CMAKE_PROJECT_NAME} app/safety)
 add_source_directory(${CMAKE_PROJECT_NAME} app/can)
+
+# CAN parsing directory
+target_include_directories(${CMAKE_PROJECT_NAME} PRIVATE
+    "${CMAKE_CURRENT_SOURCE_DIR}/app/can/parsing"
+)
 
 # Select the supporting application/device modules.
 if(FIRMWARE STREQUAL "bms")

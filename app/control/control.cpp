@@ -1,5 +1,4 @@
 #include "control.hpp"
-#include "SafetyCircuit.h"
 
 static bool connections_ready(const BmsInputs &inputs) {
     return inputs.isoSpiConnected && inputs.canConnected;
@@ -11,8 +10,7 @@ static bool operating_inputs_good(const BmsInputs &inputs) {
            inputs.voltagesGood && inputs.tempsGood;
 }
 
-ControlLogic::ControlLogic(BmsContext ctx) : ctx(ctx) {
-
+ControlLogic::ControlLogic() : ctx{BMS_STATE_IDLE, 0} {
 }
 
 void ControlLogic::enter_idle() {
@@ -30,8 +28,10 @@ void ControlLogic::control_step(const BmsInputs &inputs, BmsOutputs &outputs) {
     switch (ctx.state) {
         case BMS_STATE_IDLE:
             if (ctx.idleRetryTicks > 0) {
-                ctx.idleRetryTicks--;
-                break;
+                --ctx.idleRetryTicks;
+                if(ctx.idleRetryTicks > 0){
+                  break;
+                }
             }
 
             if (!connections_ready(inputs)) {
@@ -39,16 +39,16 @@ void ControlLogic::control_step(const BmsInputs &inputs, BmsOutputs &outputs) {
                 break;
             } 
             
-            if (!operating_inputs_good(inputs)) {
-                ctx.state = BMS_STATE_FAULT;
-            } else {
+            if (operating_inputs_good(inputs)) {
                 ctx.state = BMS_STATE_READY;
+            } else {
+                trigger_fault(ShutDownReason::BMSFAULT);
             }
             break;
 
         case BMS_STATE_READY:
             if (!operating_inputs_good(inputs)) {
-                ctx.state = BMS_STATE_FAULT;
+                trigger_fault(ShutDownReason::BMSFAULT);
             } else {
                 ctx.state = inputs.chargingRequested ?
                     BMS_STATE_CHARGING : BMS_STATE_RUNNING;
@@ -57,7 +57,7 @@ void ControlLogic::control_step(const BmsInputs &inputs, BmsOutputs &outputs) {
 
         case BMS_STATE_RUNNING:
             if (!operating_inputs_good(inputs)) {
-                ctx.state = BMS_STATE_FAULT;
+                trigger_fault(ShutDownReason::BMSFAULT);
             } else if (inputs.chargingRequested) {
                 enter_idle();
             }
@@ -65,7 +65,7 @@ void ControlLogic::control_step(const BmsInputs &inputs, BmsOutputs &outputs) {
 
         case BMS_STATE_CHARGING:
             if (!operating_inputs_good(inputs)) {
-                ctx.state = BMS_STATE_FAULT;
+                trigger_fault(ShutDownReason::BMSFAULT);
             } else if (!inputs.chargingRequested) {
                 enter_idle();
             }
@@ -78,7 +78,7 @@ void ControlLogic::control_step(const BmsInputs &inputs, BmsOutputs &outputs) {
             break;
 
         default:
-            ctx.state = BMS_STATE_FAULT;
+            trigger_fault(ShutDownReason::BMSFAULT);
             ctx.idleRetryTicks = 0;
             break;
     }

@@ -21,13 +21,13 @@ FetchContent_MakeAvailable(Catch2)
 enable_testing()
 
 add_executable(bms_unit_tests
-    test_control.cpp
-    ../app/Src/control.c
+    host/test_control.cpp
+    ../app/control/control.cpp
 )
 
 target_include_directories(bms_unit_tests PRIVATE
-    ../Core/Inc
-    ../app/Inc
+    ../app/control
+    ../app/safety
 )
 
 target_link_libraries(bms_unit_tests PRIVATE

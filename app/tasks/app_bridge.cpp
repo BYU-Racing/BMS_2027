@@ -2,9 +2,13 @@
 #include "can_buses.h"
 #include "can_bus.h"
 #include "can_parser.hpp"
+#include "control.hpp"
 #include <utility>
 
 CanParser parser;
+ControlLogic control;
+BmsInputs inputs;
+BmsOutputs outputs;
 
 namespace
 {
@@ -15,10 +19,12 @@ extern "C" void app_init()
 {
   parser = CanParser();
   receivedMessages.clear();
+  control = ControlLogic();
 }
 
 extern "C" void app_ControlTask()
 {
+  control.control_step(inputs, outputs);
 }
 
 extern "C" void app_DataAcquisitionTask()

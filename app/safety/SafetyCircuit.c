@@ -1,9 +1,11 @@
 #include "SafetyCircuit.h"
 #include "stm32g4xx_hal.h"
+#include "cmsis_os2.h"
+
 
 // USER CODE BEGIN Includes
 // Get the error logging task handle
-extern osThreadId_t SafetyTaskHandle;
+extern osThreadId_t ErrorLoggingTaskHandle;
 
 //Set up global variable
 ShutDownReason shutdownReason;
@@ -17,9 +19,9 @@ void TriggerShutdown(ShutDownReason reason) {
   shutdownReason = reason;
 
   //Wake logging task
-  if (SafetyLoggingTaskHandle != NULL)
+  if (ErrorLoggingTaskHandle  != NULL)
   {
-      osThreadFlagsSet(SafetyLoggingTaskHandle, 0x01);
+      osThreadFlagsSet(ErrorLoggingTaskHandle, 0x01);
   }
 }
 

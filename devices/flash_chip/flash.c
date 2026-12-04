@@ -2,8 +2,8 @@
 #ifndef FLASH_C
 #define FLASH_C
 
-#include "../Inc/flash.h"
-#include "../Inc/flash_config.h"
+#include "flash.h"
+#include "flash_config.h"
 #include "quadspi.h"
 #include <stdint.h>
 #include <stdbool.h>

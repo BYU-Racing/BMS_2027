@@ -214,7 +214,7 @@ void StartControlTask(void *argument)
   for (;;)
   {
     app_ControlTask();
-    osDelay(1);
+    osDelay(10); // 10ms step
   }
   /* USER CODE END StartControlTask */
 }
@@ -333,13 +333,13 @@ void StartErrorLoggingTask(void *argument)
     );
     
   // Get the reason for the shutdown
-  ShutdownReason reason = shutdownReason;
+  ShutDownReason reason = shutdownReason;
 
   for(;;)
   {
 
     //Log messages to the CAN Line
-    delay_ms(1);
+    osDelay(1);
 
   }
   /* USER CODE END StartErrorLoggingTask */

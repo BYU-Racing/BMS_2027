@@ -1,5 +1,10 @@
+
 #pragma once
+
 #include <cstdint>
+#include "SafetyCircuit.h"
+
+
 
 enum {
     BMS_CONTROL_PERIOD_MS = 10,
@@ -51,7 +56,7 @@ struct BmsContext {
 
 class ControlLogic {
   public:
-    ControlLogic(BmsContext ctx);
+    ControlLogic();
 
     /* One 10 ms step; outputs describe the resulting state. */
     void control_step(const BmsInputs &inputs, BmsOutputs &outputs);

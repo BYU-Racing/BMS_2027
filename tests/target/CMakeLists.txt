@@ -22,7 +22,7 @@ enable_testing()
 
 add_executable(bms_unit_tests
     test_control.cpp
-    ../app/Src/control.c
+    ../app/Src/control.cpp
 )
 
 target_include_directories(bms_unit_tests PRIVATE

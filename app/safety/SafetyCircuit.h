@@ -1,3 +1,5 @@
+#pragma once
+
 #include <stdio.h>
 
 
@@ -29,10 +31,17 @@ typedef enum {
   BMSFAULT = 6
 } ShutDownReason;
 
+#ifdef __cplusplus
+extern "C" {
+#endif
+
 //Call whenever you need to trigger the shutdown circuit.
 //This will also store the reason for the shutdown in a global variable
 //And log it on the CAN line. 
-void TriggerShutdown(enum ShutDownReason reason);
+void TriggerShutdown(ShutDownReason reason);
 
 void SafetyCircuit_Init(void);
 
+#ifdef __cplusplus
+}
+#endif
