@@ -33,6 +33,7 @@ extern "C" {
 /* USER CODE BEGIN Includes */
 
 #include <stdbool.h>
+#include "flash.h"
 
 /* USER CODE END Includes */
 

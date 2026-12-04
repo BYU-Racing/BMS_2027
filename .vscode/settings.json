@@ -1,7 +1,6 @@
 {
-    "cmake.cmakePath": "cube-cmake",
+    "cmake.cmakePath": "/usr/bin/cmake",
     "cmake.configureArgs": [
-        "-DCMAKE_COMMAND=cube-cmake"
     ],
     "cmake.preferredGenerators": [
         "Ninja"
