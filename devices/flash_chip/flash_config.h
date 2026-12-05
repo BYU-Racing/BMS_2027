@@ -8,4 +8,7 @@
 
 //Erase time: Sector/Block: 25ms, Chip: 50ms (max)
 
+#define FLASH_DATA_BLOCK_SIZE 28U
+#define FLASH_DATA_CUR_ADDR_LOC 0U
+
 #endif
