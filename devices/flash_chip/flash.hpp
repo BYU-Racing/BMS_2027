@@ -6,6 +6,7 @@
 #include <cstdint>
 
 
+// Struct for flash data we write to chip
 struct FlashData {
   std::uint32_t timestamp;
   std::uint32_t volt_max;
@@ -14,7 +15,14 @@ struct FlashData {
   std::uint32_t temperature_min;
   std::uint32_t current_max;
   std::uint32_t forgot;
-}; // 28 bytes
+  std::uint32_t padding;
+}; // 32 bytes (pages are 256-byte aligned, this must be divisible by that)
+
+// Struct for Flash address entry which stores next flash address and a checksum to make sure it's complete.
+struct FlashAddrEntry {
+  std::uint32_t nextAddr;
+  std::uint32_t checksum;
+};
 
 class FlashStorage {
   public:

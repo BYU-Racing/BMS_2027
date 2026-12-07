@@ -9,6 +9,11 @@
 
 using std::uint32_t;
 
+static uint32_t get_sector_start(const uint32_t &addr){
+  return (addr / EXT_FLASH_SECTOR_SIZE) * EXT_FLASH_SECTOR_SIZE;
+}
+
+
 FlashStorage::FlashStorage() {
   auto cur_addr_res = read_cur_addr();
   if(!cur_addr_res){
@@ -39,6 +44,11 @@ std::optional<FlashData> FlashStorage::read_cur_data(){
 }
 
 bool FlashStorage::write_to_cur_addr(FlashData data){
+  // Data size check; could be improved.
+  if(sizeof(data) > sizeof(FlashData)){
+    return false;
+  }
+
   if(flash_erase(currentAddress, sizeof(data)) != flash_status_t::FLASH_OK) {
     return false;
   }
@@ -54,7 +64,7 @@ bool FlashStorage::write_to_cur_addr(FlashData data){
 }
 
 bool FlashStorage::update_cur_addr(const uint32_t &new_addr){
-  if(flash_erase(currentAddress, sizeof(new_addr)) != flash_status_t::FLASH_OK) {
+  if(flash_erase(FLASH_DATA_CUR_ADDR_LOC, sizeof(new_addr)) != flash_status_t::FLASH_OK) {
     return false;
   }
   if(flash_write(FLASH_DATA_CUR_ADDR_LOC, &new_addr, sizeof(new_addr)) != flash_status_t::FLASH_OK) {
