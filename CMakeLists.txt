@@ -109,6 +109,7 @@ target_include_directories(${CMAKE_PROJECT_NAME} PRIVATE
 
 # Select the supporting application/device modules.
 if(FIRMWARE STREQUAL "bms")
+    add_source_directory(${CMAKE_PROJECT_NAME} app/can)
     add_source_directory(${CMAKE_PROJECT_NAME} app/config)
     add_source_directory(${CMAKE_PROJECT_NAME} app/control)
 

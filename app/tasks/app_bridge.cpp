@@ -22,9 +22,17 @@ extern "C" void app_init()
   control = ControlLogic();
 }
 
+#if defined(FW_BMS)
+#include "can_buses.h"
+#endif
+
 extern "C" void app_ControlTask()
 {
   control.control_step(inputs, outputs);
+
+#if defined(FW_BMS)
+    can_bus_service(&DataCAN);
+#endif
 }
 
 extern "C" void app_DataAcquisitionTask()
