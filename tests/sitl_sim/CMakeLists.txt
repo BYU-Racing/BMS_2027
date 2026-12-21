@@ -17,7 +17,10 @@ target_compile_definitions(sitl PRIVATE SITL_OUTPUT="${CMAKE_CURRENT_SOURCE_DIR}
 set(CAN_DBC_DIR "${repo}/../CAN_DBC" CACHE PATH "CAN_DBC checkout")
 set(dbc "${CAN_DBC_DIR}/build/dbcppp/Release")
 if(MSVC AND EXISTS "${dbc}/dbcppp.lib" AND EXISTS "${dbc}/dbcppp.dll"
-        AND EXISTS "${CAN_DBC_DIR}/dbcppp/include/dbcppp/Network.h")
+        AND EXISTS "${CAN_DBC_DIR}/dbcppp/include/dbcppp/Network.h"
+        AND EXISTS "${app}/can/parsing/can_parser.hpp"
+        AND EXISTS "${app}/can/parsing/can_parser.cpp"
+        AND EXISTS "${app}/can/parsing/signal_map.cpp")
     target_sources(sitl PRIVATE ${app}/can/parsing/can_parser.cpp ${app}/can/parsing/signal_map.cpp)
     target_include_directories(sitl PRIVATE ${CAN_DBC_DIR}/dbcppp/include ${app}/can/parsing)
     target_link_libraries(sitl PRIVATE "${dbc}/dbcppp.lib")
