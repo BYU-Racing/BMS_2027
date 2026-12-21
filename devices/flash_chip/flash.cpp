@@ -1,185 +1,202 @@
-// Filename: flash.cpp
-// Desc: Flash chip memory interactions
+// Filename:  flash.cpp
+// Desc:      Flash chip memory interactions
+// Author:    Blake Hill
 
+// ======== Includes & Using ========
 
 #include "flash.hpp"
-#include "flash_config.h"
 #include "flash_qspi.h"
 
 using std::uint32_t;
-using std::pair;
 using std::optional;
 
-/* ===== HELPER FUNCTIONS ===== */
+// ======== Consts ========
 
+static constexpr uint32_t ENTRY_START = 0;
+static constexpr uint32_t ENTRY_END = EXT_FLASH_SECTOR_SIZE;
+
+static constexpr uint32_t DATA_START = ENTRY_END;
+static constexpr uint32_t DATA_END = EXT_FLASH_CAPACITY_BYTES;
+
+static constexpr uint32_t EMPTY_DATA = 0xFFFFFFFF;
+
+/* ======== HELPER FUNCTIONS ======== */
+
+// Gets the start of the current 4kB sector
 static uint32_t get_sector_start(const uint32_t &addr){
   return (addr / EXT_FLASH_SECTOR_SIZE) * EXT_FLASH_SECTOR_SIZE;
 }
 
-// MARK: FlashStorage
-FlashStorage::FlashStorage() {
-  auto entry_res = find_next_entry();
-  if(!entry_res){
-    throw "Flash Storage Init Error";
+/* ======== MARK: FlashStorage */
+
+FlashStorage::FlashStorage() {}
+
+bool FlashStorage::init() {
+  if(!recover_entry_addr()){
+    return false;
   }
 
-  auto cur_addr_res = read_cur_addr();
-  if(!cur_addr_res){
-    throw "Flash Storage Init Error";
-  }
-
-  curEntryAddr = entry_res->first;
-  nextEntryAddr = entry_res->second;
-
-  sessionFirstAddress = *cur_addr_res;
-  currentAddress = *cur_addr_res;
+  sessionFirstDataAddress = nextDataAddr;
+  return true;
 }
 
-/* ===== ERASE ===== */
+/* ======== ERASE ======== */
 
 bool FlashStorage::erase_sector(const uint32_t &sector_start){
   return (flash_erase(sector_start, EXT_FLASH_SECTOR_SIZE) == flash_status_t::FLASH_OK);
 }
 
-/* ===== READ ===== */
+/* ======== MARK: RECOVER ADDR*/
 
-optional<pair<uint32_t, uint32_t>> FlashStorage::find_next_entry(){
-  std::unique_ptr<FlashAddrEntry> data = std::make_unique<FlashAddrEntry>(FLASH_DATA_CUR_ADDR_LOC);
-  pair<uint32_t, uint32_t> entries = {FLASH_DATA_CUR_ADDR_LOC, sizeof(FlashAddrEntry)}; // curEntry, nextEntry
-  for(;entries.second < EXT_FLASH_SECTOR_SIZE; entries.second += sizeof(FlashAddrEntry)){
-    if(flash_read(curEntryAddr, data.get(), sizeof(*data)) == flash_status_t::FLASH_OK){
-      entries.first = entries.second;
-      continue;
+bool FlashStorage::recover_entry_addr(){
+  FlashAddrEntry last_data_addr{};
+  uint32_t curEntry = ENTRY_START;
+  uint32_t nextEntry = ENTRY_START;
+  
+  for(; nextEntry < ENTRY_END; nextEntry += sizeof(FlashAddrEntry)){
+    auto res = read_from_addr<FlashAddrEntry>(nextEntry);
+    if(!res){
+      return false;
     }
-    return entries;
+
+    // Found our first empty spot
+    if(res->lastWrittenAddr == EMPTY_DATA){
+      break;
+    }
+
+    last_data_addr = *res;
+    curEntry = nextEntry;
   }
   
-  entries.first = entries.second;
-  entries.second = FLASH_DATA_CUR_ADDR_LOC;
-  return entries;
-}
-
-optional<uint32_t> FlashStorage::read_cur_addr(){
-  std::unique_ptr<FlashAddrEntry> data = std::make_unique<FlashAddrEntry>(FLASH_DATA_CUR_ADDR_LOC);
-  if(flash_read(curEntryAddr, data.get(), sizeof(*data)) != flash_status_t::FLASH_OK){
-    return std::nullopt;
+  if(nextEntry >= ENTRY_END){
+    nextEntry = ENTRY_START;
   }
 
-  return data->nextAddr;
+  curEntryAddr = curEntry;
+  nextEntryAddr = nextEntry;
+
+  // There are no entries at location 0
+  if(curEntry == nextEntry){
+    curDataAddr = DATA_START;
+    nextDataAddr = DATA_START;
+    return true;
+  }
+
+  if(last_data_addr.lastWrittenAddr != last_data_addr.checksum){
+    return false;
+  }
+  
+  curDataAddr = last_data_addr.lastWrittenAddr;
+  nextDataAddr = next_data_addr(curDataAddr);
+  return true;
+}
+
+/* ======== MARK: READ */
+
+optional<FlashAddrEntry> FlashStorage::read_cur_addr_entry(){
+  return read_from_addr<FlashAddrEntry>(curEntryAddr);
 }
 
 optional<FlashData> FlashStorage::read_cur_data(){
-  std::unique_ptr<FlashData> data = std::make_unique<FlashData>(FLASH_DATA_CUR_ADDR_LOC);
-  if(flash_read(FLASH_DATA_CUR_ADDR_LOC, data.get(), sizeof(*data)) != flash_status_t::FLASH_OK){
+  return read_from_addr<FlashData>(curDataAddr);
+}
+
+template <typename T>
+std::optional<T> FlashStorage::read_from_addr(const std::uint32_t addr){
+  static_assert(std::is_trivially_copyable_v<T>);
+
+  if(addr >= EXT_FLASH_CAPACITY_BYTES  || sizeof(T) > (EXT_FLASH_CAPACITY_BYTES - addr)){
     return std::nullopt;
   }
 
-  return *data;
-}
+  T data{};
 
-optional<FlashData> read_from_addr(const std::uint32_t &cur_addr){
-  std::unique_ptr<FlashData> data = std::make_unique<FlashData>();
-  if(flash_read(cur_addr, data.get(), sizeof(*data)) != flash_status_t::FLASH_OK){
+  if(flash_read(addr, &data, sizeof(T)) != flash_status_t::FLASH_OK){
     return std::nullopt;
   }
-  return *data;
+
+  return data;
 }
 
-optional<std::uint32_t> read_u32_from_addr(const std::uint32_t &cur_addr){
-  std::unique_ptr<std::uint32_t> data = std::make_unique<std::uint32_t>();
-  if(flash_read(cur_addr, data.get(), sizeof(*data)) != flash_status_t::FLASH_OK){
-    return std::nullopt;
-  }
-  return *data;
-}
 
-/* ===== WRITE ===== */
+/* ======== MARK: WRITE */
 
-bool FlashStorage::write_to_cur_addr(FlashData data){
-  // Data size check; could be improved.
-  if(sizeof(data) != sizeof(FlashData)){
-    return false;
-  }
-
-  if(get_sector_start(currentAddress) == currentAddress){
-    if(!erase_sector(currentAddress)){
+bool FlashStorage::write_next_data(const FlashData &data){
+  if(get_sector_start(nextDataAddr) == nextDataAddr){
+    if(!erase_sector(nextDataAddr)){
       return false;
     }
   }
   
-  if(flash_write(currentAddress, &data, sizeof(data)) != flash_status_t::FLASH_OK) {
+  if(!write_to_addr(nextDataAddr, data)) {
     return false;
   }
 
-  if(!update_cur_addr(currentAddress + FLASH_DATA_BLOCK_SIZE)){
+
+  if(!update_cur_addr(nextDataAddr)){
     return false;
   }
 
   return true;
 }
 
-bool FlashStorage::write_flashdata_to_addr(const uint32_t &addr, const FlashData &data){
-  if(flash_write(addr, &data, sizeof(data)) != flash_status_t::FLASH_OK) {
+template <typename T>
+bool FlashStorage::write_to_addr(const std::uint32_t addr, const T &data){
+  static_assert(std::is_trivially_copyable_v<T>);
+
+  if(addr >= EXT_FLASH_CAPACITY_BYTES || sizeof(T) > (EXT_FLASH_CAPACITY_BYTES - addr)){
     return false;
   }
-  return true;
+
+  return flash_write(addr, &data, sizeof(T)) == flash_status_t::FLASH_OK;
 }
 
-bool FlashStorage::write_u32_to_addr(const std::uint32_t &addr, const std::uint32_t &data){
-  if(flash_write(addr, &data, sizeof(data)) != flash_status_t::FLASH_OK) {
+/* ======== MARK: UPDATE ADDR */
+
+bool FlashStorage::update_cur_addr(const uint32_t new_addr){
+  // Check if new_addr is within bounds
+  if((new_addr < DATA_START) || (new_addr >= DATA_END) || new_addr < (ENTRY_END - FLASH_DATA_SIZE_BYTES)) {
     return false;
   }
-  return true;
-}
 
-/* ===== UPDATE ADDR ===== */
-
-bool FlashStorage::update_cur_addr(const uint32_t &new_addr){
-  if(nextEntryAddr == FLASH_DATA_CUR_ADDR_LOC){
+  // If next entry has looped, erase the entry sector
+  if(nextEntryAddr == ENTRY_START){
     if(!erase_sector(nextEntryAddr)) {
       return false;
     }
   }
 
   FlashAddrEntry newEntry;
-  newEntry.nextAddr = new_addr;
+  newEntry.lastWrittenAddr = new_addr;
   newEntry.checksum = new_addr;
 
-  if(!write_addr_entry_to_addr(nextEntryAddr, newEntry)) {
+  // Write in new entry
+  if(!write_to_addr(nextEntryAddr, newEntry)) {
     return false;
   }
 
   curEntryAddr = nextEntryAddr;
-  nextEntryAddr += sizeof(FlashAddrEntry);
-  if(nextEntryAddr >= EXT_FLASH_SECTOR_SIZE) {
-    nextEntryAddr = FLASH_DATA_CUR_ADDR_LOC;
-  }
+  nextEntryAddr = next_entry_addr(nextEntryAddr);
 
-  currentAddress = new_addr;
+  curDataAddr = new_addr;
+  nextDataAddr = next_data_addr(curDataAddr);
   return true;
 }
 
-bool FlashStorage::inc_addr(){
-  uint32_t new_addr = currentAddress;
-  if((currentAddress < sizeof(FlashAddrEntry)) || (EXT_FLASH_CAPACITY_BYTES - currentAddress >= sizeof(FlashAddrEntry))) {
-    new_addr += sizeof(FlashAddrEntry);
+/* ======== MARK: NEXT ADDR */
+
+std::uint32_t FlashStorage::next_entry_addr(const uint32_t &addr){
+  uint32_t new_addr = addr + FLASH_ADDRENTRY_SIZE_BYTES;
+  if(new_addr >= ENTRY_END || FLASH_ADDRENTRY_SIZE_BYTES > (ENTRY_END - new_addr)){
+    new_addr = ENTRY_START;
   }
-  return update_cur_addr(new_addr);
+  return new_addr;
 }
 
-bool FlashStorage::write_addr_entry_to_addr(const std::uint32_t &addr, const FlashAddrEntry &entry){
-  if(flash_write(addr, &entry, sizeof(entry)) != flash_status_t::FLASH_OK) {
-    return false;
+std::uint32_t FlashStorage::next_data_addr(const uint32_t &addr){
+  uint32_t new_addr = addr + FLASH_DATA_SIZE_BYTES;
+  if(new_addr >= DATA_END || FLASH_DATA_SIZE_BYTES > (DATA_END - new_addr)){
+    new_addr = DATA_START;
   }
-  return true;
-}
-
-/* ===== GETTERS ===== */
-
-std::uint32_t FlashStorage::get_session_first_addr(){
-  return sessionFirstAddress;
-}
-
-std::uint32_t FlashStorage::get_current_addr(){
-  return currentAddress;
+  return new_addr;
 }

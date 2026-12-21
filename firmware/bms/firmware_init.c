@@ -1,4 +1,11 @@
 #include "firmware.h"
+#include "gpio.h"
+#include "fdcan.h"
+#include "quadspi.h"
+#include "spi.h"
+#include "usart.h"
+#include "iwdg.h"
+#include "can_buses.h"
 
 void firmware_init(void)
 {

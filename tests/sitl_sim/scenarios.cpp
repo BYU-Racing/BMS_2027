@@ -1,0 +1,133 @@
+#include "sim.hpp"
+#include <chrono>
+#include <filesystem>
+#include <fstream>
+#include <iomanip>
+#include <iostream>
+#include <stdexcept>
+#include <string>
+#include <thread>
+
+static void check(bool ok, const char* description) {
+    if (!ok) throw std::runtime_error(description);
+}
+
+static void combined(Sim& sim) {
+    if (sim.ms == 2000) sim.connect(false);
+    if (sim.ms == 3000) sim.connect(true);
+    if (sim.ms % 500 == 0) {
+        sim.pack.modules[4].cells[6].voltage_mV += 3;
+        check(sim.logPack(), "Pack log failed");
+    }
+    if (sim.ms % 500 == 0 && sim.inputs.canConnected) {
+        CAN_message_t frame{};
+        sim.inject(MotorCAN, {0, {}, 1, {1}});
+        check(sim.receive(MotorCAN,frame) && frame.buf[0] == 1, "Start switch missing");
+        check(sim.send(DataCAN,frame), "Forward failed");
+    }
+    sim.inputs.resetRequested = sim.ms == 4000;
+    // Outputs and pin observations here are from the previous 10 ms step.
+    if (sim.ms == 2000 + BMS_CONTROL_PERIOD_MS)
+        check(sim.outputs.state == BMS_STATE_FAULT && board.wakes == 1, "Expected shutdown");
+    if (sim.ms == 4000 + 3 * BMS_CONTROL_PERIOD_MS)
+        check(sim.outputs.state == BMS_STATE_RUNNING && !board.pa1, "Check reset and PA1 independently");
+}
+
+static void flash(Sim& sim) {
+    if (sim.ms == 1000) board.writeProtected = true;
+    if (sim.ms == 1500) board.writeProtected = false;
+    if (sim.ms == 2500) {
+        const auto before = sim.storage.get_current_addr();
+        check(sim.restartFlash() && sim.storage.get_current_addr() == before, "Recovery failed");
+    } else if (sim.ms < 3000) {
+        FlashData data{uint32_t(sim.ms),3720,3670,32,25,15,0,0};
+        check(sim.write(data) != board.writeProtected, "Unexpected program result");
+    }
+}
+
+static void can(Sim& sim) {
+    if (sim.ms == 500) DataCAN.hfdcan->blocked = true;
+    if (sim.ms == 1500) DataCAN.hfdcan->blocked = false;
+    if (sim.ms % 200 == 0) {
+        sim.inject(MotorCAN,{3,{},2,{0x34,0x12}});
+        CAN_message_t frame{};
+        check(sim.receive(MotorCAN,frame) && sim.send(DataCAN,frame), "CAN forwarding failed");
+    }
+    if (sim.ms == 2500) {
+        for (int i = 0; i < CAN_RX_SIZE; ++i) sim.inject(DataCAN,{0x456,{},1,{uint8_t(i)}});
+        check(DataCAN.rx_overflow == 1, "Expected a dropped frame");
+    }
+    if (sim.ms >= 2600) {
+        CAN_message_t frame{};
+        sim.receive(DataCAN,frame);
+    }
+}
+
+static void shutdown(Sim& sim) {
+    if (sim.ms == 1000) TriggerShutdown(OVERTEMPERATURE);
+    if (sim.ms == 2000) SafetyCircuit_Init();
+    if (sim.ms == 3000) TriggerShutdown(MISSINGDATA);
+    if (sim.ms == 3000 + BMS_CONTROL_PERIOD_MS)
+        check(!board.pa1 && board.wakes == 2 && shutdownReason == MISSINGDATA,
+              "Missing shutdown flag or reason");
+}
+
+struct Scenario {
+    const char* name;
+    int devices;
+    int durationMs;
+    void (*tick)(Sim&);
+};
+
+static const Scenario scenarios[] = {
+    {"combined", All, 5500, combined},
+    {"flash", Flash, 5500, flash},
+    {"can", CAN, 5500, can},
+    {"shutdown", Shutdown, 5500, shutdown}
+};
+
+int main(int argc, char** argv) try {
+    const std::string choice = argc > 1 ? argv[1] : "all";
+    const bool live = argc == 3 && std::string(argv[2]) == "--live";
+    check(argc <= 2 || live, "Usage: sitl [scenario] [--live]");
+    const std::filesystem::path dir = SITL_OUTPUT;
+    std::filesystem::create_directories(dir);
+    std::ofstream bundle;
+    if (choice == "all") {
+        bundle.open(dir / "runs.js.tmp");
+        bundle << "window.sitlRuns = {};\n";
+    }
+    bool matched = false;
+    for (const auto& scenario : scenarios) {
+        if (choice != "all" && choice != scenario.name) continue;
+        matched = true;
+        const auto path = dir / (std::string(scenario.name) + ".jsonl");
+        std::ofstream trace(path);
+        Sim sim(trace,scenario.devices);
+        std::cout << path << std::endl;
+        while (sim.ms <= scenario.durationMs) {
+            scenario.tick(sim);
+            sim.step();
+            if (live) std::this_thread::sleep_for(std::chrono::milliseconds(BMS_CONTROL_PERIOD_MS));
+        }
+        trace.close();
+        check(bool(trace), "Trace write failed");
+        if (choice == "all") {
+            bundle << "sitlRuns[" << std::quoted(scenario.name) << "] = [\n";
+            std::ifstream input(path);
+            check(bool(input),"Cannot read trace");
+            for (std::string line; std::getline(input,line);) bundle << line << ",\n";
+            bundle << "];\n";
+            check(bool(bundle),"Cannot save dashboard examples");
+        }
+    }
+    check(matched,"Unknown scenario. Choose all or a name from scenarios.cpp.");
+    if (choice == "all") {
+        bundle.close();
+        check(bool(bundle),"Cannot close dashboard examples");
+        std::filesystem::rename(dir / "runs.js.tmp", dir / "runs.js");
+    }
+} catch (const std::exception& error) {
+    std::cerr << error.what() << '\n';
+    return 1;
+}

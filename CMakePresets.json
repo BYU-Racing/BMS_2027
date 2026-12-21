@@ -53,7 +53,7 @@
             "inherits": "Debug",
             "cacheVariables": {
                 "BOARD": "nucleo_g474re",
-                "FIRMWARE": "quadspi_test"
+                "FIRMWARE": "peripheral_test"
             }
         }
     ],
