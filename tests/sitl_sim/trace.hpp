@@ -3,31 +3,40 @@
 #include "control.hpp"
 #include "pack_constants.h"
 #include <ostream>
+#include "bms_limits.h"
 
 inline void writePackFields(std::ostream& out, const PackReadings& pack,
-                const BmsInputs& in, const BmsOutputs& result,
-                const int (*temperatures)[NUM_THERM_PER_MOD] = nullptr) {
+                const BmsInputs& in, const BmsOutputs& result) {
     constexpr const char* states[] = {"IDLE", "READY", "RUNNING", "CHARGING", "FAULT"};
     out << std::boolalpha << R"(,"state":")" << states[result.state] << '"'
         << R"(,"canConnected":)" << in.canConnected
         << R"(,"isoSpiConnected":)" << in.isoSpiConnected
         << R"(,"shutdownCircuitClosed":)" << result.shutdownCircuitClosed
         << R"(,"canBalance":)" << result.canBalance << R"(,"modules":[)";
-    for (int i = 0; i < BMS_MODULE_COUNT; ++i) {
+    for (int i = 0; i < NUM_MODULES; ++i) {
         if (i) out << ',';
         out << R"({"mv":[)";
-        bool valid = true;
-        for (int j = 0; j < BMS_CELLS_PER_MODULE; ++j) {
+        const auto& module = pack.modules[i];
+        const char* reason = nullptr;
+        for (int j = 0; j < CELLS_PER_MODULE; ++j) {
             if (j) out << ',';
-            const auto& cell = pack.modules[i].cells[j];
-            valid &= cell.valid;
-            if (cell.valid) out << cell.voltage_mV;
-            else out << "null";
+            if (module.missingCells & (1u << j)) { out << "null"; continue; }
+            const auto mv = module.cells[j].voltage_mV;
+            out << mv;
+            if (mv < LOW_LIM_MILLIVOLT_U16 || mv > UPPER_LIM_MILLIVOLT_U16)
+                reason = "Cell voltage out of range";
         }
         out << R"(],"temp_C":[)";
-        for (int j = 0; j < NUM_THERM_PER_MOD; ++j)
-            out << (j ? "," : "") << (temperatures ? temperatures[i][j] : 25 + (i + j) % 6);
-        out << (valid ? R"(],"status":"ok"})" : R"(],"status":"fault","reason":"Missing voltage"})");
+        for (int j = 0; j < NUM_THERM_PER_MODULE; ++j) {
+            if (j) out << ',';
+            if (module.missingTherms & (1u << j)) { out << "null"; continue; }
+            const auto t = module.therms[j].temp_tenth_C;
+            out << t / 10.0;
+            if (t >= UPPER_LIM_TEMP_TENTH_I16) reason = "Overtemperature";
+        }
+        if (module.missingCells || module.missingTherms) reason = "Missing measurement";
+        if (reason) out << R"(],"status":"fault","reason":")" << reason << R"("})";
+        else out << R"(],"status":"ok"})";
     }
     out << ']';
 }

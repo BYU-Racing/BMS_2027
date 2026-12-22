@@ -1,0 +1,2 @@
+# Keep CAN sources exactly as emitted by the generator.
+DisableFormat: true

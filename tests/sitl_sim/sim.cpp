@@ -3,9 +3,8 @@
 #include <algorithm>
 #include <iomanip>
 #include <stdexcept>
-#ifdef SITL_DBC
-#include "can_parser.hpp"
-#endif
+#include "byu_racing_can.h"
+#include "validation.hpp"
 
 Sim::Sim(std::ostream& trace, int devices) : out(trace), enabled(devices) {
     board.reset();
@@ -15,11 +14,10 @@ Sim::Sim(std::ostream& trace, int devices) : out(trace), enabled(devices) {
     if (enabled & Pack) enabled |= Shutdown;
     if (enabled & Shutdown) SafetyCircuit_Init();
     inputs.isoSpiConnected = inputs.canConnected = inputs.modulesPresent = true;
-    inputs.tempSensorsPresent = inputs.voltageSensorsPresent = true;
-    inputs.tempsGood = inputs.voltagesGood = true;
     for (int i = 0; i < NUM_MODULES; ++i) {
-        for (auto& cell : pack.modules[i].cells) cell = {3700,true};
-        for (int j = 0; j < NUM_THERM_PER_MOD; ++j) temp[i][j] = 25 + (i+j)%6;
+        for (auto& cell : pack.modules[i].cells) cell.voltage_mV = 3700;
+        for (int j = 0; j < NUM_THERM_PER_MODULE; ++j)
+            pack.modules[i].therms[j].temp_tenth_C = (25 + (i+j)%6) * 10;
     }
 }
 
@@ -44,19 +42,23 @@ bool Sim::logPack() {
     FlashData data{};
     data.timestamp = ms;
     data.volt_min = data.temperature_min = UINT32_MAX;
-    for (int i = 0; i < NUM_MODULES; ++i) {
-        for (const auto& cell : pack.modules[i].cells) {
-            if (!cell.valid) {
-                operation = "Invalid sample";
+    for (const auto& module : pack.modules) {
+        if (module.missingCells || module.missingTherms) {
+            operation = "Invalid sample";
+            return success = false;
+        }
+        for (const auto& cell : module.cells) {
+            data.volt_min = std::min<uint32_t>(data.volt_min, cell.voltage_mV);
+            data.volt_max = std::max<uint32_t>(data.volt_max, cell.voltage_mV);
+        }
+        for (const auto& temp : module.therms) {
+            if (temp.temp_tenth_C < 0) {
+                operation = "Negative temperature unsupported";
                 return success = false;
             }
-            data.volt_min = std::min<uint32_t>(data.volt_min,cell.voltage_mV);
-            data.volt_max = std::max<uint32_t>(data.volt_max,cell.voltage_mV);
-        }
-        for (int t : temp[i]) {
-            if (t < 0) throw std::domain_error("FlashData needs an unsigned temperature encoding");
-            data.temperature_min = std::min<uint32_t>(data.temperature_min,t);
-            data.temperature_max = std::max<uint32_t>(data.temperature_max,t);
+            const uint32_t t = temp.temp_tenth_C / 10;
+            data.temperature_min = std::min(data.temperature_min, t);
+            data.temperature_max = std::max(data.temperature_max, t);
         }
     }
     return write(data);
@@ -101,22 +103,16 @@ void Sim::writeCAN() {
             << R"(,"remote":)" << m.flags.remote << R"(,"bytes":[)";
         for (unsigned i = 0; i < m.len; ++i) out << (i ? "," : "") << unsigned(m.buf[i]);
         out << ']';
-#ifdef SITL_DBC
-        static CanParser parser(SITL_DBC);
-        static const auto messages = parser.getMessages();
-        const auto it = messages.find(m.id);
-        if (!m.flags.remote && !m.flags.extended && it != messages.end() && it->second->MessageSize() == m.len) {
-            if (auto decoded = parser.parse_frame(m)) {
-                out << R"(,"signals":{)";
-                bool first = true;
-                for (const auto& [key,value] : decoded->getSignals()) {
-                    out << (first ? "" : ",") << std::quoted(key) << ':' << value;
-                    first = false;
-                }
-                out << '}';
-            }
+        if (!m.flags.remote && !m.flags.extended) {
+            byu_racing_can_brake_pressure_t brake{};
+            byu_racing_can_start_switch_t start{};
+            if (m.id == BYU_RACING_CAN_BRAKE_PRESSURE_FRAME_ID && m.len == BYU_RACING_CAN_BRAKE_PRESSURE_LENGTH &&
+                !byu_racing_can_brake_pressure_unpack(&brake, m.buf, m.len))
+                out << R"(,"signals":{"Brake":)" << byu_racing_can_brake_pressure_brake_decode(brake.brake) << '}';
+            if (m.id == BYU_RACING_CAN_START_SWITCH_FRAME_ID && m.len == BYU_RACING_CAN_START_SWITCH_LENGTH &&
+                !byu_racing_can_start_switch_unpack(&start, m.buf, m.len))
+                out << R"(,"signals":{"StartSwitch":)" << byu_racing_can_start_switch_start_switch_decode(start.start_switch) << '}';
         }
-#endif
         out << '}';
     }
     out << "]}";
@@ -126,13 +122,16 @@ void Sim::writeCAN() {
 void Sim::step() {
     static const char* reasons[] = {"OVERVOLTAGE","UNDERVOLTAGE","UNDERTEMPERATURE",
         "OVERTEMPERATURE","OVERCURRENTDEVICE","MISSINGDATA","BMSFAULT"};
-    if (enabled & Pack) controller.control_step(inputs,outputs);
+    if (enabled & Pack) {
+        validate_inputs(pack, inputs);
+        controller.control_step(inputs,outputs);
+    }
     if (enabled & CAN) {
         can_bus_service(&DataCAN);
         can_bus_service(&MotorCAN);
     }
     out << R"({"t_ms":)" << ms;
-    if (enabled & Pack) writePackFields(out,pack,inputs,outputs,temp);
+    if (enabled & Pack) writePackFields(out,pack,inputs,outputs);
     if (enabled & Flash) writeFlash();
     if (enabled & CAN) writeCAN();
     if (enabled & Shutdown) {

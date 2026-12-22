@@ -30,7 +30,6 @@ public:
     Sim(std::ostream& trace, int devices);
     int ms = 0;
     PackReadings pack{};
-    int temp[NUM_MODULES][NUM_THERM_PER_MOD]{};
     BmsInputs inputs{};
     BmsOutputs outputs{};
     FlashStorage storage;

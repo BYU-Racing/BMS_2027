@@ -12,6 +12,8 @@ static void check(bool ok, const char* description) {
     if (!ok) throw std::runtime_error(description);
 }
 
+/* ======== Scenarios ======== */
+
 static void combined(Sim& sim) {
     if (sim.ms == 2000) sim.connect(false);
     if (sim.ms == 3000) sim.connect(true);
@@ -72,6 +74,19 @@ static void shutdown(Sim& sim) {
               "Missing shutdown flag or reason");
 }
 
+static void overheating(Sim& sim) {
+    if (sim.ms == 2000) {
+        check(sim.outputs.state == BMS_STATE_RUNNING, "Expected RUNNING before overheating");
+        sim.pack.modules[4].therms[2].temp_tenth_C = 750;
+    }
+    if (sim.ms == 2000 + BMS_CONTROL_PERIOD_MS)
+        check(!sim.inputs.tempsGood && sim.outputs.state == BMS_STATE_FAULT && !board.pa1,
+              "Expected overtemperature shutdown");
+}
+
+/* ======== END Scenarios ======== */
+
+
 struct Scenario {
     const char* name;
     int devices;
@@ -83,7 +98,8 @@ static const Scenario scenarios[] = {
     {"combined", All, 5500, combined},
     {"flash", Flash, 5500, flash},
     {"can", CAN, 5500, can},
-    {"shutdown", Shutdown, 5500, shutdown}
+    {"shutdown", Shutdown, 5500, shutdown},
+    {"overheating", Pack | Shutdown, 3500, overheating}
 };
 
 int main(int argc, char** argv) try {

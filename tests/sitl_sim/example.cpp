@@ -1,5 +1,6 @@
 // Host example: trace an injected missing voltage and the subsequent reset.
 #include "trace.hpp"
+#include "validation.hpp"
 #include <fstream>
 #include <iostream>
 
@@ -22,17 +23,18 @@ int main(int argc, char** argv) {
     std::ofstream trace(argv[1]);
     if (!trace) return 1;
     PackReadings pack{};
-    for (auto& module : pack.modules)
-        for (auto& cell : module.cells) cell = {3700, true};
+    for (auto& module : pack.modules) {
+        for (auto& cell : module.cells) cell.voltage_mV = 3700;
+        for (auto& temp : module.therms) temp.temp_tenth_C = 250;
+    }
 
     ControlLogic control;
     BmsInputs in{};
     BmsOutputs result{};
     in.canConnected = in.isoSpiConnected = in.modulesPresent = true;
-    in.tempSensorsPresent = in.voltageSensorsPresent = in.tempsGood = true;
     for (int ms = 0; ms <= 6000; ms += BMS_CONTROL_PERIOD_MS) {
-        pack.modules[4].cells[6].valid = ms < 2000 || ms >= 4000;
-        in.voltagesGood = pack.modules[4].cells[6].valid;
+        pack.modules[4].missingCells = (ms >= 2000 && ms < 4000) ? (1u << 6) : 0;
+        validate_inputs(pack, in);
         in.resetRequested = ms == 5000;
         control.control_step(in, result);
         writeFrame(trace, ms, pack, in, result);

@@ -24,6 +24,7 @@ The runner rewrites `build/<name>.jsonl` for each selected run. Running all scen
 | Run | What to look for |
 | --- | --- |
 | `combined` | Every 500 ms the scenario stores pack extrema. CAN drops at 2 s, returns at 3 s and the scenario requests a reset at 4 s. Compare the controller request with PA1. |
+| `overheating` | M05 T03 reaches 75 °C at 2 s. Checks controller fault and PA1. |
 | `flash` | Write protection from 1 to 1.5 s, sector rollover and a new storage instance at 2.5 s recovering data from the same simulated chip. |
 | `can` | MotorCAN receives a brake frame. The scenario forwards it to DataCAN. TX queues during a stall and an RX burst overflows the buffer. |
 | `shutdown` | Two explicit shutdown reasons separated by a call to `SafetyCircuit_Init()`. Watch the pin and logging flags. |
@@ -45,12 +46,12 @@ static void interruptedCharge(Sim& sim) {
 
 Add `{"charge_loss", Pack | CAN | Shutdown, 2000, interruptedCharge},` to the array. The duration is in milliseconds. Rebuild and run all, then select **SITL Â· charge_loss**. Use any combination of device flags. Pack runs include the shutdown observer.
 
-- **Pack** uses `ControlLogic::control_step`. Set `sim.pack.modules[4].cells[6]` for M05 C07 and `sim.temp[4][2]` for T03. Supply health flags in `sim.inputs` because the repo's acquisition task is empty. Marking a cell invalid changes its display. Set `voltagesGood` to drive the controller.
+- **Pack** calls production `validate_inputs` before `control_step`. For M05, use `sim.pack.modules[4].cells[6].voltage_mV = 3700` for 3.7 V on C07 and `sim.pack.modules[4].therms[2].temp_tenth_C = 750` for 75 °C on T03. Set `missingCells |= 1u << 6` or `missingTherms |= 1u << 2` on that module to simulate a missing reading. The GUI shows missing readings as null and flash logging rejects incomplete samples.
 - **Flash** calls `FlashStorage` over an in-memory QSPI model with geometry from `flash_config.h`. Use `sim.logPack()` for mV and nonnegative whole Â°C, `sim.write(record)` for custom `FlashData`, `sim.erase(address)` for a sector, and `sim.restartFlash()` for recovery. The model checks bounds, page boundaries, erase alignment and NOR bit transitions. Each scenario starts erased.
 - **CAN** uses `can_buses.c` and `can_bus.c`. Call `sim.inject`, `sim.receive` and `sim.send` on DataCAN or MotorCAN. RX counts frames consumed by the scenario. TX counts frames accepted by simulated hardware. `sim.connect` sets both link availability and the controller input. Forwarding and the loss schedule belong to the scenario.
 - **Shutdown** uses `SafetyCircuit.c` with simulated GPIO and thread notifications. `TriggerShutdown` drives PA1 low. `SafetyCircuit_Init` drives it high. A controller reset alone does not write PA1. Pin level and software request are observations, not physical contact feedback.
 
-For DBC decoding the MSVC x64 Release build automatically uses the sibling `CAN_DBC/dbcppp/include` and `CAN_DBC/build/dbcppp/Release/dbcppp.{lib,dll}` with this repo's `CanParser` and `candbc/BYU_Racing_CAN.dbc`. Override the checkout with `-DCAN_DBC_DIR=...`. Other builds provide raw classic CAN. For GCC, configure with `cmake -S tests/sitl_sim -B tests/sitl_sim/build/gcc -G Ninja`, build with `cmake --build tests/sitl_sim/build/gcc`, then run `tests/sitl_sim/build/gcc/sitl.exe`.
+SITL uses the generated C code in `app/can/generated` to decode StartSwitch and BrakePressure. Other frames display raw bytes. For GCC, configure with `cmake -S tests/sitl_sim -B tests/sitl_sim/build/gcc -G Ninja`, build with `cmake --build tests/sitl_sim/build/gcc`, then run `tests/sitl_sim/build/gcc/sitl.exe`.
 
 ## Pack-only C++ example
 
@@ -58,7 +59,7 @@ From the repository root in PowerShell with a native C++17 compiler, choose an o
 
 ```powershell
 New-Item -ItemType Directory -Force tests/sitl_sim/build
-g++ -std=c++17 -Iapp/control -Iapp/safety -Iapp/config tests/sitl_sim/example.cpp app/control/control.cpp -o tests/sitl_sim/build/example.exe
+g++ -std=c++17 -Iapp/control -Iapp/safety -Iapp/config tests/sitl_sim/example.cpp app/control/control.cpp app/control/validation.cpp -o tests/sitl_sim/build/example.exe
 tests/sitl_sim/build/example.exe tests/sitl_sim/build/example.jsonl
 ```
 
