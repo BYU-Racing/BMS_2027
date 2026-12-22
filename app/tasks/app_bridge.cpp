@@ -1,13 +1,18 @@
 #include "app_bridge.h"
 #include "can_buses.h"
 #include "can_bus.h"
+#include "can_parser.hpp"
 #include "control.hpp"
+#include "validation.hpp"
 #include <utility>
 
 ControlLogic control;
 BmsInputs inputs;
 BmsOutputs outputs;
+PackReadings packData;
 
+MotorCanData motorData{};
+DataCanData canData{};
 
 extern "C" void app_init()
 {
@@ -16,6 +21,7 @@ extern "C" void app_init()
 
 extern "C" void app_ControlTask()
 {
+  validate_inputs(packData, inputs);
   control.control_step(inputs, outputs);
 }
 
@@ -25,10 +31,16 @@ extern "C" void app_DataAcquisitionTask()
 
 extern "C" void app_ReadCANLines()
 {
-  CAN_message_t rmsg;
-  while (can_bus_read(&MotorCAN, &rmsg))
+  CAN_message_t msg;
+
+  while (can_bus_read(&MotorCAN, &msg))
   {
-    // Parse CAN frames
+    parse_motor_can(msg, motorData, HAL_GetTick());
+  }
+
+  while (can_bus_read(&DataCAN, &msg))
+  {
+    parse_data_can(msg, canData, HAL_GetTick());
   }
 }
 

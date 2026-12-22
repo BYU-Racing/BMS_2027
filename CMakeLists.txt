@@ -99,15 +99,14 @@ add_source_directory(${CMAKE_PROJECT_NAME}
 # MARK: Global Sources
 add_source_directory(${CMAKE_PROJECT_NAME} app/tasks)
 add_source_directory(${CMAKE_PROJECT_NAME} app/control)
+add_source_directory(${CMAKE_PROJECT_NAME} app/config)
 add_source_directory(${CMAKE_PROJECT_NAME} app/utils)
 add_source_directory(${CMAKE_PROJECT_NAME} app/safety)
-# Keep the optional host DBC parser out of firmware builds.
-target_sources(${CMAKE_PROJECT_NAME} PRIVATE app/can/can_bus.c app/can/can_buses.c)
-target_include_directories(${CMAKE_PROJECT_NAME} PRIVATE app/can)
+add_source_directory(${CMAKE_PROJECT_NAME} app/can)
+target_include_directories(${CMAKE_PROJECT_NAME} PRIVATE app/can/generated)
 
 # Select the supporting application/device modules.
 if(FIRMWARE STREQUAL "bms")
-    add_source_directory(${CMAKE_PROJECT_NAME} app/config)
 
     add_source_directory(${CMAKE_PROJECT_NAME} devices/ltc6811)
     add_source_directory(${CMAKE_PROJECT_NAME} devices/flash_chip)
