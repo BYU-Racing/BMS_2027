@@ -1,67 +1,91 @@
-// Filename: flash.hpp
-// Desc: Header for flash chip's memory interactions
+// Filename:  flash.hpp
+// Desc:      Header for flash chip's memory interactions
+// Author:    Blake Hill
 
 #pragma once
 
-#include <cstdint>
+// ======== Includes ========
 
-#include <memory>
+#include <cstdint>
 #include <optional>
 
+#include "flash_config.h"
+
+// ======== Defines ========
+
+#define FLASH_DATA_SIZE_BYTES 32U
+#define FLASH_ADDRENTRY_SIZE_BYTES 8U
+
+// ======== Structs & Consts ========
 
 // Struct for flash data we write to chip
 struct FlashData {
-  std::uint32_t timestamp;
-  std::uint32_t volt_max;
-  std::uint32_t volt_min;
-  std::uint32_t temperature_max;
-  std::uint32_t temperature_min;
-  std::uint32_t current_max;
-  std::uint32_t other;
-  std::uint32_t padding;
+    std::uint32_t timestamp;
+    std::uint32_t volt_max;
+    std::uint32_t volt_min;
+    std::uint32_t temperature_max;
+    std::uint32_t temperature_min;
+    std::uint32_t current_max;
+    std::uint32_t other;
+    std::uint32_t padding;
 }; // 32 bytes (pages are 256-byte aligned, this must be divisible by that)
+static_assert(sizeof(FlashData) == FLASH_DATA_SIZE_BYTES);
 
-// Struct for Flash address entry which stores next flash address to write to and a checksum to make sure it's complete.
+// Struct for Flash address entry, stores last addr written to & checksum of addr
 struct FlashAddrEntry {
-  std::uint32_t nextAddr;
-  std::uint32_t checksum;
+    std::uint32_t lastWrittenAddr;
+    std::uint32_t checksum;
 };
+static_assert(sizeof(FlashAddrEntry) == FLASH_ADDRENTRY_SIZE_BYTES);
 
+/* MARK: Class Start */
 class FlashStorage {
   public:
     FlashStorage();
+    bool init();
 
-    bool erase_sector(const std::uint32_t &sector_start); // Erases the sector that addr is a part of
+    // Erases the sector that addr is a part of
+    bool erase_sector(const std::uint32_t& sector_start);
 
-    std::optional<std::pair<std::uint32_t, std::uint32_t>> find_next_entry();
+    /* ===== Operations with current address; SAFE ===== */
 
-    std::optional<std::uint32_t> read_cur_addr(); // Reads the current addr stored in flash chip at byte 0
-    std::optional<FlashData> read_cur_data(); // Read data at current addr
+    // Writes FlashData to the current flash addr, normal operations
+    bool write_next_data(const FlashData& data);
 
-    std::optional<FlashData> read_from_addr(const std::uint32_t &cur_addr);
-    std::optional<std::uint32_t> read_u32_from_addr(const std::uint32_t &cur_addr);
+    std::optional<FlashData>      read_cur_data();
+    std::optional<FlashAddrEntry> read_cur_addr_entry();
 
-    bool write_to_cur_addr(FlashData data); // Writes FlashData to the current flash addr, normal ops
+    /* ======== Getters ======== */
 
-    bool write_flashdata_to_addr(const std::uint32_t &addr, const FlashData &data); // DANGEROUS: Writes FlashData to any addr
-    bool write_u32_to_addr(const std::uint32_t &addr, const std::uint32_t &data); // DANGEROUS: Writes uint32 to any addr
-
-    bool update_cur_addr(const std::uint32_t &cur_addr); // Changes the cur_addr variable stored at Flash byte 0
-    bool inc_addr(); // Increments the addr variable to the next location
-
-    std::uint32_t get_session_first_addr();
-    std::uint32_t get_current_addr();
+    std::uint32_t get_session_first_addr() {
+      return sessionFirstDataAddress;
+    }
+    std::uint32_t get_current_addr() {
+      return curDataAddr;
+    }
 
   private:
-    bool write_addr_entry_to_addr(const std::uint32_t &addr, const FlashAddrEntry &entry); // DANGEROUS: Writes entry to addr
+    // Recovers the last stored FlashAddrEntry on the chip; used at init()
+    bool recover_entry_addr();
 
-    std::uint32_t get_sector_start(const std::uint32_t &addr); // Gets the start of the current 4kB sector
-    std::uint32_t get_next_sector_start(const std::uint32_t &addr); // Gets the start of the next 4kB sector
+    // Attempts to read data from addr
+    template <typename T> std::optional<T> read_from_addr(const std::uint32_t addr);
 
-    std::uint32_t curEntryAddr;
-    std::uint32_t nextEntryAddr;
+    // DANGEROUS: Writes data to any addr
+    template <typename T> bool write_to_addr(const std::uint32_t addr, const T& data);
 
-    std::uint32_t sessionFirstAddress;
-    std::uint32_t currentAddress;
-    
+    // Writes in new AddrEntry and updates address variables
+    bool update_cur_addr(const std::uint32_t new_addr);
+
+    std::uint32_t next_entry_addr(const std::uint32_t& addr); // Gives next location of entry addr
+    std::uint32_t next_data_addr(const std::uint32_t& addr);  // Gives next location of data addr
+
+    // Variables for address entry locations
+    std::uint32_t curEntryAddr  = EXT_FLASH_CAPACITY_BYTES;
+    std::uint32_t nextEntryAddr = EXT_FLASH_CAPACITY_BYTES;
+
+    // Variables for the current data address
+    std::uint32_t curDataAddr             = EXT_FLASH_CAPACITY_BYTES;
+    std::uint32_t nextDataAddr            = EXT_FLASH_CAPACITY_BYTES;
+    std::uint32_t sessionFirstDataAddress = EXT_FLASH_CAPACITY_BYTES;
 };

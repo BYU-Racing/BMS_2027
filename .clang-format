@@ -1,16 +1,44 @@
-# Match the basic layout of this project's STM32Cube-generated C code.
+# BMS C and C++ style. See Docs/Code-Style.md.
 BasedOnStyle: LLVM
 IndentWidth: 2
 ContinuationIndentWidth: 2
 TabWidth: 2
 UseTab: Never
-BreakBeforeBraces: Allman
-ColumnLimit: 0
+ColumnLimit: 120
+# clang-format requires a numeric value for consecutive empty lines.
+MaxEmptyLinesToKeep: 10
+KeepEmptyLines:
+  AtStartOfFile: true
+  AtStartOfBlock: true
+  AtEndOfFile: true
+
+BreakBeforeBraces: Attach
 AllowShortFunctionsOnASingleLine: None
-AllowShortIfStatementsOnASingleLine: Never
+AllowShortIfStatementsOnASingleLine: AllIfsAndElse
 AllowShortLoopsOnASingleLine: false
 AllowShortBlocksOnASingleLine: Never
+AllowShortLambdasOnASingleLine: None
+AllowShortEnumsOnASingleLine: false
+AllowShortCaseLabelsOnASingleLine: false
+InsertBraces: false
+
 IndentCaseLabels: true
-SortIncludes: false
+NamespaceIndentation: All
+IndentAccessModifiers: true
+# Keep hand-indented directives aligned with the surrounding C/C++ block.
+IndentPPDirectives: Leave
+
+BreakBeforeBinaryOperators: NonAssignment
+AlignAfterOpenBracket: true
+BinPackArguments: true
+PackConstructorInitializers: BinPack
+DerivePointerAlignment: false
+PointerAlignment: Left
+ReferenceAlignment: Left
+AlignConsecutiveAssignments: Consecutive
+AlignConsecutiveDeclarations: Consecutive
+ReflowComments: true
+
+# Keep the contributor's group boundaries and sort each unprotected group.
+SortIncludes: true
 IncludeBlocks: Preserve
-ReflowComments: false

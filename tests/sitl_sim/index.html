@@ -1,0 +1,121 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Pack monitor · BMS SITL</title>
+  <link rel="stylesheet" href="monitor.css">
+  <script defer src="build/runs.js"></script>
+  <script defer src="trace.js"></script>
+  <script defer src="devices.js"></script>
+  <script defer src="monitor.js"></script>
+</head>
+<body>
+<header>
+  <div class="wrap bar">
+    <div class="brand"><i aria-hidden="true"></i>BMS <span>SITL</span></div>
+    <div class="sources">
+      <select id="scenario" aria-label="Select scenario">
+        <optgroup id="native" label="Native SITL" hidden></optgroup>
+        <option value="thermal">Demo · Thermal fault</option>
+        <option value="drive">Demo · Normal drive</option>
+        <option value="charge">Demo · Charging</option>
+        <option value="loss">Demo · Module loss</option>
+        <option value="custom" hidden>Injected fault</option>
+        <option value="trace" hidden>Trace</option>
+      </select>
+      <input type="file" id="file" accept=".jsonl,.ndjson,.json,.txt" hidden>
+      <button id="open"><i data-icon="folder"></i>Open trace</button>
+      <button id="live"><i data-icon="radio"></i><span>Connect live</span></button>
+    </div>
+  </div>
+</header>
+<main class="wrap">
+  <div class="heading">
+    <h1 id="title">Pack overview</h1>
+    <span class="config" id="config">108S4P</span>
+    <div class="links" id="links">
+      <span id="can" class="status">CAN</span>
+      <span id="spi" class="status">isoSPI</span>
+    </div>
+    <button id="inject"><i data-icon="syringe"></i>Inject demo fault</button>
+  </div>
+  <p id="message" role="status" hidden></p>
+  <nav id="views" aria-label="Simulation views" hidden></nav>
+  <section id="metrics" class="metrics panel" aria-label="Pack statistics">
+    <div><label><i data-icon="bolt"></i>Pack voltage</label><strong id="voltage"></strong></div>
+    <div><label><i data-icon="range"></i>Cell spread</label><strong id="spread"></strong></div>
+    <div><label><i data-icon="temp"></i>Peak temperature</label><strong id="peak"></strong></div>
+    <div><label><i data-icon="pulse"></i>BMS state</label><strong id="state"></strong></div>
+    <div><label title="Requested shutdown circuit state"><i data-icon="circuit"></i>Shutdown circuit</label><strong id="shutdown"></strong></div>
+  </section>
+  <div id="devices" hidden>
+    <section id="flash" class="panel"></section>
+    <section id="canData" class="panel"></section>
+    <section id="shutdownData" class="panel"></section>
+  </div>
+  <div id="pack" class="workspace">
+    <section class="panel map">
+      <div class="panelTitle">
+        <h2>Series string</h2>
+        <div class="legend">
+          <span class="status ok">Healthy</span><span class="status warning">Warning</span>
+          <span class="status fault">Fault</span><span class="status offline">Offline</span>
+        </div>
+      </div>
+      <div class="schematic">
+        <div id="modules"></div>
+      </div>
+    </section>
+    <aside class="panel">
+      <div class="panelTitle">
+        <h2 id="selected">Module</h2>
+        <span class="badge status" id="health"></span>
+        <div class="arrows">
+          <button id="prev" aria-label="Previous module"><i data-icon="left"></i></button>
+          <button id="next" aria-label="Next module"><i data-icon="right"></i></button>
+        </div>
+      </div>
+      <div class="inspect">
+        <div id="detail"></div>
+        <div class="caption"><h3>Cell voltages (V)</h3><span id="delta"></span></div>
+        <div class="readings" id="cells"></div>
+        <div class="caption"><h3>Temperatures</h3><span>°C</span></div>
+        <div class="readings" id="temps"></div>
+      </div>
+    </aside>
+  </div>
+  <section class="panel transport" aria-label="Playback">
+    <button id="back" title="Previous frame" aria-label="Previous frame"><i data-icon="back"></i></button>
+    <button id="play" aria-label="Play"><i data-icon="play"></i></button>
+    <button id="forward" title="Next frame" aria-label="Next frame"><i data-icon="forward"></i></button>
+    <output id="time"></output>
+    <div class="track"><div id="markers"></div><input id="seek" type="range" min="0" value="0" aria-label="Simulation time"></div>
+    <output id="duration"></output>
+    <select id="speed" aria-label="Playback speed">
+      <option>0.25×</option><option>0.5×</option><option selected>1×</option><option>2×</option><option>5×</option>
+    </select>
+    <button id="save" title="Save trace as JSONL" aria-label="Save trace"><i data-icon="download"></i></button>
+  </section>
+  <section class="panel log">
+    <div class="panelTitle"><h2>Event log</h2><span id="count"></span><span id="balance"></span></div>
+    <div id="events"></div>
+  </section>
+</main>
+<dialog id="dialog">
+  <form method="dialog">
+    <h2>Inject a demo fault</h2>
+    <p>Start a new simulated run. The fault begins at 8 seconds and clears at 14 seconds.</p>
+    <label>Module<select id="target"></select></label>
+    <label>Fault<select id="kind">
+      <option value="thermal">Overtemperature · T03</option>
+      <option value="high">Overvoltage · C07</option>
+      <option value="low">Undervoltage · C07</option>
+      <option value="loss">Module disconnected</option>
+      <option value="can">CAN disconnected</option>
+    </select></label>
+    <div class="actions"><button>Cancel</button><button value="inject" class="primary">Run scenario</button></div>
+  </form>
+</dialog>
+</body>
+</html>

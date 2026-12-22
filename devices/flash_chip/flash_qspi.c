@@ -2,8 +2,8 @@
 #ifndef FLASH_C
 #define FLASH_C
 
-#include "flash.h"
 #include "flash_config.h"
+#include "flash_qspi.h"
 #include "quadspi.h"
 #include <stdint.h>
 #include <stdbool.h>
@@ -59,7 +59,7 @@ flash_status_t flash_erase(uint32_t sectorStartAddress, uint32_t size)
     {
         // Sector was not aligned and so we need to return an error.
         return FLASH_INVALID_ADDRESS;
-    } else if()
+    } else if(1){}
 
     // Step 2: Configure the flash chip for either writing or erasing (depending on how that goes)
 }

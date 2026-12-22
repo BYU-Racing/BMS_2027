@@ -27,9 +27,9 @@ void ltc_wakeup(SPI_HandleTypeDef *hspi, uint8_t n_chips, uint32_t us_wait)
 {
     uint8_t nonsense = 0xFF;
     for (uint8_t i = 0; i < n_chips; i++) {
-        HAL_GPIO_WritePin(CS_PORT, CS_PIN, GPIO_PIN_RESET);  // starts a new message
+        HAL_GPIO_WritePin(LTC_CS_GPIO_Port, LTC_CS_Pin, GPIO_PIN_RESET);  // starts a new message
         HAL_SPI_Transmit(hspi, &nonsense, 1, 5);
-        HAL_GPIO_WritePin(CS_PORT, CS_PIN, GPIO_PIN_SET);
+        HAL_GPIO_WritePin(LTC_CS_GPIO_Port, LTC_CS_Pin, GPIO_PIN_SET);
         delay_us(us_wait);
     }
 }

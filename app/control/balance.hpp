@@ -11,7 +11,7 @@
  * Each mask replaces the previous selection. A zero mask means all cells off.
  */
 typedef struct {
-    uint16_t cellMask[BMS_MODULE_COUNT];
+    uint16_t cellMask[NUM_MODULES];
 } BalanceRequest;
 
 /*
