@@ -35,8 +35,8 @@ PackConstructorInitializers: BinPack
 DerivePointerAlignment: false
 PointerAlignment: Left
 ReferenceAlignment: Left
-AlignConsecutiveAssignments: AcrossComments
-AlignConsecutiveDeclarations: AcrossComments
+AlignConsecutiveAssignments: Consecutive
+AlignConsecutiveDeclarations: Consecutive
 ReflowComments: true
 
 # Keep the contributor's group boundaries and sort each unprotected group.

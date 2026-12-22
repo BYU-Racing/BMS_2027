@@ -8,4 +8,4 @@
 #include "control.hpp"
 
 // Takes in PackReadings and changes BmsInputs based on it
-void validate_inputs(const PackReadings &pack, BmsInputs &inputs);
+void validate_inputs(const PackReadings& pack, BmsInputs& inputs);

@@ -1,22 +1,22 @@
 
 #pragma once
 
-#include <cstdint>
 #include "SafetyCircuit.h"
+#include <cstdint>
 
 
 
 enum {
-    BMS_CONTROL_PERIOD_MS = 10,
-    BMS_IDLE_RETRY_TICKS = 100 / BMS_CONTROL_PERIOD_MS
+  BMS_CONTROL_PERIOD_MS = 10,
+  BMS_IDLE_RETRY_TICKS  = 100 / BMS_CONTROL_PERIOD_MS
 };
 
 typedef enum {
-    BMS_STATE_IDLE,
-    BMS_STATE_READY,
-    BMS_STATE_RUNNING,
-    BMS_STATE_CHARGING,
-    BMS_STATE_FAULT
+  BMS_STATE_IDLE,
+  BMS_STATE_READY,
+  BMS_STATE_RUNNING,
+  BMS_STATE_CHARGING,
+  BMS_STATE_FAULT
 } BmsState;
 
 struct BmsInputs {
@@ -59,7 +59,8 @@ class ControlLogic {
     ControlLogic();
 
     /* One 10 ms step; outputs describe the resulting state. */
-    void control_step(const BmsInputs &inputs, BmsOutputs &outputs);
+    void control_step(const BmsInputs& inputs, BmsOutputs& outputs);
+
   private:
     BmsContext ctx;
 

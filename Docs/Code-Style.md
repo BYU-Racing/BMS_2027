@@ -11,8 +11,9 @@ Use this style for hand-written BMS code, including unit tests and simulation co
 - Fit several call arguments on each line when they fit. Align wrapped lines under the first argument when it starts on
   the call's opening line. Constructor initializers may also share a line.
 - Put `*` and `&` next to the type, as in `const CellReading* reading` and `const PackReadings& pack`.
-- Align consecutive declarations and assignments in columns. Start a new group at a blank line. A standalone comment
-  stays within the group. Use blank lines where they help readability.
+- Align consecutive declarations and assignments in columns. A blank line starts a new group for both. Put a standalone
+  `//` or `/* ... */` comment between sets of assignments to align each set separately. Declaration names can still align
+  across comments.
 - Wrap prose comments at word boundaries. Indent preprocessor directives to match the surrounding code. The formatter
   preserves the indentation you give directives.
 - Trailing commas in multiline initializer lists are optional.
