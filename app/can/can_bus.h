@@ -2,6 +2,7 @@
 
 #include <stdint.h>
 #include <stdbool.h>
+#include <stddef.h>
 #include "main.h"
 #include "CAN_message_t.h"
 
@@ -28,6 +29,11 @@ extern "C" {
 void can_bus_init(CanBus *bus, FDCAN_HandleTypeDef *hfdcan);
 
 bool can_bus_start(CanBus *bus);
+
+/* Queue a classic CAN data frame with an 11-bit ID and up to 8 payload bytes.
+ * Returns true when the frame is accepted into the transmit queue.
+ * Call the transmit functions for a bus from a single task. */
+bool can_bus_send(CanBus *bus, uint32_t id, const uint8_t *data, size_t len);
 
 bool can_bus_write(CanBus *bus, const CAN_message_t *msg);
 
