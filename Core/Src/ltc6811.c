@@ -165,3 +165,80 @@ ltc6811_status_t ltc6811_read_register_group(
   }
   return LTC6811_OK;
 }
+
+ltc6811_status_t ltc6811_read_register_chain(
+  uint16_t command,
+  size_t chip_count,
+  uint8_t *data,
+  size_t data_capacity,
+  uint32_t timeout_ms)
+{
+  if (data == NULL || timeout_ms == 0 || chip_count == 0 || chip_count > 9)
+  {
+    return LTC6811_INVALID_ARG;
+  }
+
+  size_t expected_response_length = chip_count * 8;
+  size_t required_data_length = chip_count * 6;
+
+  if (data_capacity < required_data_length)
+  {
+    return LTC6811_INVALID_ARG;
+  }
+
+  uint8_t command_buffer[4];
+  uint8_t response_buffer[72];
+  size_t received_length = 0;
+
+  if (!ltc6811_build_command(command, command_buffer, sizeof(command_buffer)))
+  {
+    return LTC6811_INVALID_ARG;
+  }
+  ltc6811_status_t transfer_status = ltc6811_transfer(
+    command_buffer,
+    sizeof(command_buffer),
+    response_buffer,
+    sizeof(response_buffer),
+    expected_response_length,
+    &received_length,
+    timeout_ms);
+
+  if (transfer_status != LTC6811_OK)
+  {
+    return transfer_status;
+  }
+
+  if (received_length != expected_response_length)
+  {
+    return LTC6811_IO_ERROR;
+  }
+
+  for (size_t i = 0; i < chip_count; i++)
+  {
+    size_t offset = i * 8;
+
+    uint16_t calculated_pec = pec15_calc(
+      &response_buffer[offset], 6);
+
+    uint16_t received_pec = decode_received_pec(
+      response_buffer[offset + 6],
+      response_buffer[offset + 7]);
+
+    if (calculated_pec != received_pec)
+    {
+      return LTC6811_PEC_ERROR;
+    }
+  }
+  for (size_t i = 0; i < chip_count; i++)
+  {
+    size_t response_offset = i * 8;
+    size_t data_offset = i * 6;
+
+    for (size_t j = 0; j < 6; j++)
+    {
+      data[data_offset + j] = response_buffer[response_offset + j];
+    }
+  }
+
+  return LTC6811_OK;
+}

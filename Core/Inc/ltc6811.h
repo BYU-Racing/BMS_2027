@@ -42,11 +42,17 @@ ltc6811_status_t ltc6811_transfer(
   size_t *received_length,
   uint32_t timeout_ms);
 
-bool ltc6811_build_command(uint16_t command, uint8_t *packet,
-                           size_t packet_capacity);
+bool ltc6811_build_command(uint16_t command, uint8_t *packet, size_t packet_capacity);
 
 ltc6811_status_t ltc6811_read_register_group(
   uint16_t command,
+  uint8_t *data,
+  size_t data_capacity,
+  uint32_t timeout_ms);
+
+ltc6811_status_t ltc6811_read_register_chain(
+  uint16_t command,
+  size_t chip_count,
   uint8_t *data,
   size_t data_capacity,
   uint32_t timeout_ms);
