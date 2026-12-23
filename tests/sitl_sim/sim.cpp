@@ -92,6 +92,8 @@ void Sim::writeCAN() {
         if (bus == &MotorCAN) out << ',';
         out << R"({"rx":)" << h.rx << R"(,"tx":)" << h.tx << R"(,"overflow":)" << bus->rx_overflow
             << R"(,"queued":)" << ((bus->tx_head - bus->tx_tail) & (CAN_TX_SIZE-1))
+            << R"(,"blocked":)" << h.blocked
+            << R"(,"full":)" << (((bus->tx_head + 1) & (CAN_TX_SIZE-1)) == bus->tx_tail)
             << R"(,"pending":)" << ((bus->rx_head - bus->rx_tail) & (CAN_RX_SIZE-1)) << '}';
     }
     out << R"(],"frames":[)";
@@ -126,10 +128,8 @@ void Sim::step() {
         validate_inputs(pack, inputs);
         controller.control_step(inputs,outputs);
     }
-    if (enabled & CAN) {
-        can_bus_service(&DataCAN);
-        can_bus_service(&MotorCAN);
-    }
+    // Match the BMS control task. MotorCAN has no periodic retry in firmware.
+    if (enabled & CAN) can_bus_service(&DataCAN);
     out << R"({"t_ms":)" << ms;
     if (enabled & Pack) writePackFields(out,pack,inputs,outputs);
     if (enabled & Flash) writeFlash();

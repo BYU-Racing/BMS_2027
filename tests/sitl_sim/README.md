@@ -27,6 +27,7 @@ The runner rewrites `build/<name>.jsonl` for each selected run. Running all scen
 | `overheating` | M05 T03 reaches 75 °C at 2 s. Checks controller fault and PA1. |
 | `flash` | Write protection from 1 to 1.5 s, sector rollover and a new storage instance at 2.5 s recovering data from the same simulated chip. |
 | `can` | MotorCAN receives a brake frame. The scenario forwards it to DataCAN. TX queues during a stall and an RX burst overflows the buffer. |
+| `can_tx` | Synthetic DataCAN ID `0x7FF` every 100 ms. TX stalls at 500 ms, fills 15 slots, rejects the next send, and drains at 2100 ms. Also checks invalid requests and an empty MotorCAN frame. |
 | `shutdown` | Two explicit shutdown reasons separated by a call to `SafetyCircuit_Init()`. Watch the pin and logging flags. |
 
 ## Write a scenario
@@ -50,6 +51,15 @@ Add `{"charge_loss", Pack | CAN | Shutdown, 2000, interruptedCharge},` to the ar
 - **Flash** calls `FlashStorage` over an in-memory QSPI model with geometry from `flash_config.h`. Use `sim.logPack()` for mV and nonnegative whole Â°C, `sim.write(record)` for custom `FlashData`, `sim.erase(address)` for a sector, and `sim.restartFlash()` for recovery. The model checks bounds, page boundaries, erase alignment and NOR bit transitions. Each scenario starts erased.
 - **CAN** uses `can_buses.c` and `can_bus.c`. Call `sim.inject`, `sim.receive` and `sim.send` on DataCAN or MotorCAN. RX counts frames consumed by the scenario. TX counts frames accepted by simulated hardware. `sim.connect` sets both link availability and the controller input. Forwarding and the loss schedule belong to the scenario.
 - **Shutdown** uses `SafetyCircuit.c` with simulated GPIO and thread notifications. `TriggerShutdown` drives PA1 low. `SafetyCircuit_Init` drives it high. A controller reset alone does not write PA1. Pin level and software request are observations, not physical contact feedback.
+
+Standard data frames sent with `sim.send` use the firmware's `can_bus_send`. A CAN-enabled scenario can also call it directly.
+
+```cpp
+const uint8_t payload[] = {0x34, 0x12};
+check(can_bus_send(&DataCAN, 0x7ff, payload, sizeof(payload)), "TX rejected");
+```
+
+Success means queued or handed to the simulated peripheral. The model accepts frames immediately when unblocked and does not simulate bus timing or acknowledgments. As in the BMS control task, only DataCAN gets periodic retries. Call `can_bus_service(&MotorCAN)` explicitly to retry stalled MotorCAN traffic without another write. Test payloads come from scenarios. Firmware telemetry scheduling is still unfinished.
 
 SITL uses the generated C code in `app/can/generated` to decode StartSwitch and BrakePressure. Other frames display raw bytes. For GCC, configure with `cmake -S tests/sitl_sim -B tests/sitl_sim/build/gcc -G Ninja`, build with `cmake --build tests/sitl_sim/build/gcc`, then run `tests/sitl_sim/build/gcc/sitl.exe`.
 

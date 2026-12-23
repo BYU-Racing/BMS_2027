@@ -46,15 +46,6 @@ extern "C" void app_ReadCANLines() {
   }
 }
 
-extern "C" void app_WriteCANLines() {
-  // const uint32_t id = 0;
-  // const std::unordered_map<std::string, double> signals;
-  // auto res = parser.create_frame(id, signals);
-  // if (res.has_value())
-  // {
-  //   CAN_message_t wmsg = *(res);
-  //   if (!can_bus_write(&MotorCAN, &wmsg))
-  //   {
-  //   }
-  // }
+extern "C" void app_WriteCANLines() { // Gets called every 100ms
+  // Call a function that writes normal telemetry messages onto CAN lines
 }

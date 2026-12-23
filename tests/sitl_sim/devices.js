@@ -36,6 +36,9 @@ function deviceEvents(f, prev, add) {
     const old = last?.buses[i];
     const name = i ? "MotorCAN" : "DataCAN";
     if (bus.overflow > (old?.overflow || 0)) add("fault",name + " · RX overflow");
+    if (bus.full && !old?.full) add("warning",name + " · TX queue full");
+    if (!!bus.blocked !== !!old?.blocked)
+      add(bus.blocked ? "warning" : "ok",name + (bus.blocked ? " · TX stalled" : " · TX resumed"));
     if (!!bus.queued !== !!old?.queued)
       add(bus.queued ? "warning" : "ok",name + (bus.queued ? " · TX queued" : " · TX drained"));
   });
@@ -92,6 +95,7 @@ function renderCAN(f) {
   f.can.buses.forEach((bus,i) => {
     const name = i ? "MotorCAN" : "DataCAN";
     fields[name + " RX / TX"] = bus.rx + " / " + bus.tx;
+    if (bus.blocked || bus.full) fields[name + " TX"] = bus.full ? "Queue full" : "Stalled";
     fields[name + " pending / queued / lost"] = [bus.pending,bus.queued,bus.overflow].join(" / ");
   });
   const online = f.can.online;

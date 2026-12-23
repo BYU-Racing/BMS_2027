@@ -66,6 +66,34 @@ static void can(Sim& sim) {
   }
 }
 
+// Synthetic sequence numbers make dropped or reordered transmissions visible.
+static void can_tx(Sim& sim) {
+  constexpr int period = 100, stall = 500, resume = stall + CAN_TX_SIZE * period;
+  auto& tx = *DataCAN.hfdcan;
+  if (sim.ms == 0) {
+    uint8_t bytes[9]{};
+    check(!can_bus_send(&DataCAN, 0x800, bytes, 1) &&
+          !can_bus_send(&DataCAN, 1, bytes, sizeof(bytes)) &&
+          !can_bus_send(&DataCAN, 1, nullptr, 1), "Invalid TX accepted");
+    check(can_bus_send(&MotorCAN, 0, nullptr, 0) && MotorCAN.hfdcan->tx == 1,
+          "Empty MotorCAN frame failed");
+  }
+  // One ring slot stays empty. The last send during the stall must fail.
+  if (sim.ms == stall) tx.blocked = true;
+  if (sim.ms == resume) {
+    check(tx.tx == stall / period, "Transmitted during stall");
+    tx.blocked = false;
+    return; // Let the periodic service drain the queue without another write.
+  }
+  if (sim.ms == resume + BMS_CONTROL_PERIOD_MS)
+    check(tx.tx == resume / period - 1 && DataCAN.tx_head == DataCAN.tx_tail, "TX retry failed");
+  if (sim.ms % period != 0) return;
+
+  const uint8_t payload[8] = {uint8_t(sim.ms / period), 1, 2, 3, 4, 5, 6, 0xff};
+  const bool accepted = can_bus_send(&DataCAN, 0x7ff, payload, sizeof(payload));
+  check(accepted == (sim.ms != resume - period), "Unexpected TX queue result");
+}
+
 static void shutdown(Sim& sim) {
   if (sim.ms == 1000) TriggerShutdown(OVERTEMPERATURE);
   if (sim.ms == 2000) SafetyCircuit_Init();
@@ -97,6 +125,7 @@ struct Scenario {
 static const Scenario scenarios[] = {{"combined", All, 5500, combined},
                                      {"flash", Flash, 5500, flash},
                                      {"can", CAN, 5500, can},
+                                     {"can_tx", CAN, 1500 + CAN_TX_SIZE * 100, can_tx},
                                      {"shutdown", Shutdown, 5500, shutdown},
                                      {"overheating", Pack | Shutdown, 3500, overheating}};
 

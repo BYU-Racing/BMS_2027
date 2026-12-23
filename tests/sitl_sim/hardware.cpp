@@ -1,4 +1,5 @@
 #include "sim.hpp"
+#include "fdcan.h"
 #include "flash_qspi.h"
 #include "stm32g4xx_hal.h"
 #include "cmsis_os2.h"
@@ -119,5 +120,7 @@ bool Sim::receive(CanBus& bus, CAN_message_t& frame) {
 
 bool Sim::send(CanBus& bus, CAN_message_t frame) {
     validate(frame);
+    if (!frame.flags.extended && !frame.flags.remote)
+        return can_bus_send(&bus, frame.id, frame.buf, frame.len);
     return can_bus_write(&bus,&frame);
 }
