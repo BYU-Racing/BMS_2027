@@ -23,6 +23,38 @@
             "cacheVariables": {
                 "CMAKE_BUILD_TYPE": "Release"
             }
+        },
+        {
+            "name": "Blinky",
+            "inherits": "Debug",
+            "cacheVariables": {
+                "BOARD": "master",
+                "FIRMWARE": "blinky"
+            }
+        },
+        {
+            "name": "Bms",
+            "inherits": "Debug",
+            "cacheVariables": {
+                "BOARD": "master",
+                "FIRMWARE": "bms"
+            }
+        },
+        {
+            "name": "QspiTest",
+            "inherits": "Debug",
+            "cacheVariables": {
+                "BOARD": "master",
+                "FIRMWARE": "peripheral_test"
+            }
+        },
+        {
+            "name": "QspiTest_dev",
+            "inherits": "Debug",
+            "cacheVariables": {
+                "BOARD": "nucleo_g474re",
+                "FIRMWARE": "peripheral_test"
+            }
         }
     ],
     "buildPresets": [
@@ -33,6 +65,10 @@
         {
             "name": "Release",
             "configurePreset": "Release"
-        }
+        },
+        { "name": "Blinky",   "configurePreset": "Blinky" },
+        { "name": "Bms",      "configurePreset": "Bms" },
+        { "name": "QspiTest", "configurePreset": "QspiTest" },
+        { "name": "QspiTest_dev", "configurePreset": "QspiTest_dev" }
     ]
 }
