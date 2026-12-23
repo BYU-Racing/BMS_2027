@@ -21,7 +21,7 @@ FetchContent_MakeAvailable(Catch2)
 enable_testing()
 
 add_executable(bms_unit_tests
-    host/test_control.cpp
+    unit_tests/test_control.cpp
     ../app/control/control.cpp
 )
 
