@@ -31,8 +31,10 @@ struct BmsInputs {
     bool chargingRequested;
 
     /* Health includes range, validity, and freshness from acquisition/fault checks. */
-    bool voltagesGood;
-    bool tempsGood;
+    bool voltagesBelowMax;
+    bool voltagesAboveMin;
+    bool tempsBelowMax;
+    bool tempsAboveMin;
 
     /* Manual fault-reset request. */
     bool resetRequested;
@@ -42,6 +44,8 @@ struct BmsOutputs {
     BmsState state;
     /* Requested shutdown-circuit state. */
     bool shutdownCircuitClosed;
+
+    ShutDownReasons reasons{};
 
     /* True only in Charging after all input checks pass. */
     bool canBalance;

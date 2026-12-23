@@ -8,15 +8,15 @@
 extern osThreadId_t ErrorLoggingTaskHandle;
 
 //Set up global variable
-ShutDownReason shutdownReason;
+ShutDownReasons shutdownReasons;
 
-void TriggerShutdown(ShutDownReason reason) {
+void TriggerShutdown(ShutDownReasons reasons) {
   
   //Trigger the shutdown Circuit.
   HAL_GPIO_WritePin(GPIOA, GPIO_PIN_1, GPIO_PIN_RESET);
 
   //Store the reason for the shutdown.
-  shutdownReason = reason;
+  shutdownReasons = reasons;
 
   //Wake logging task
   if (ErrorLoggingTaskHandle  != NULL)

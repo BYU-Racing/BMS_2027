@@ -31,6 +31,10 @@ typedef enum {
   BMSFAULT = 6
 } ShutDownReason;
 
+typedef struct {
+  uint8_t reasons;
+} ShutDownReasons;
+
 #ifdef __cplusplus
 extern "C" {
 #endif
@@ -38,7 +42,7 @@ extern "C" {
 //Call whenever you need to trigger the shutdown circuit.
 //This will also store the reason for the shutdown in a global variable
 //And log it on the CAN line. 
-void TriggerShutdown(ShutDownReason reason);
+void TriggerShutdown(ShutDownReasons reasons);
 
 void SafetyCircuit_Init(void);
 
