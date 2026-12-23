@@ -20,17 +20,11 @@ FetchContent_MakeAvailable(Catch2)
 
 enable_testing()
 
-add_executable(bms_unit_tests
-    unit_tests/test_control.cpp
-    ../app/control/control.cpp
-)
-
-target_include_directories(bms_unit_tests PRIVATE
-    ../app/control
-    ../app/safety
-)
+add_subdirectory(sitl_sim EXCLUDE_FROM_ALL)
+add_executable(bms_unit_tests unit_tests/test_control.cpp)
 
 target_link_libraries(bms_unit_tests PRIVATE
+    bms_host
     Catch2::Catch2WithMain
 )
 

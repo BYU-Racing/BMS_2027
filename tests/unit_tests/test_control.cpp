@@ -1,11 +1,11 @@
 #include <catch2/catch_test_macros.hpp>
 #include <initializer_list>
 
-#include "control.hpp"
+#include "sim.hpp"
+#include "validation.hpp"
+#include "bms_limits.h"
 
 namespace {
-unsigned shutdownCalls = 0;
-ShutDownReason lastShutdownReason = BMSFAULT;
 
 BmsInputs healthy_inputs() {
     BmsInputs inputs{};
@@ -14,8 +14,8 @@ BmsInputs healthy_inputs() {
     inputs.modulesPresent = true;
     inputs.tempSensorsPresent = true;
     inputs.voltageSensorsPresent = true;
-    inputs.voltagesGood = true;
-    inputs.tempsGood = true;
+    inputs.voltagesBelowMax = inputs.voltagesAboveMin = true;
+    inputs.tempsBelowMax = inputs.tempsAboveMin = true;
     return inputs;
 }
 
@@ -25,8 +25,8 @@ struct ControlFixture {
     BmsOutputs outputs{};
 
     ControlFixture() {
-        shutdownCalls = 0;
-        lastShutdownReason = BMSFAULT;
+        board.reset();
+        SafetyCircuit_Init();
     }
 
     void step() { control.control_step(inputs, outputs); }
@@ -40,7 +40,7 @@ struct ControlFixture {
             step();
             REQUIRE(outputs.state == state);
         }
-        REQUIRE(shutdownCalls == 0);
+        REQUIRE(board.trips == 0);
     }
 
     void check_outputs(BmsState state) {
@@ -51,39 +51,82 @@ struct ControlFixture {
         CHECK(outputs.canBalance == (state == BMS_STATE_CHARGING));
     }
 
-    void check_fault() {
+    void check_fault(unsigned expected) {
         check_outputs(BMS_STATE_FAULT);
-        CHECK(shutdownCalls == 1);
-        CHECK(lastShutdownReason == BMSFAULT);
+        CHECK(board.trips == 1);
+        CHECK_FALSE(board.pa1);
+        CHECK(errorLoggingActive);
+        CHECK(shutdownReasons.reasons == expected);
+        CHECK(outputs.reasons.reasons == expected);
     }
 };
 
 struct HealthFlag {
     const char* name;
     bool BmsInputs::*member;
+    ShutDownReason reason;
 };
 
 const HealthFlag healthFlags[] = {
-    {"isoSPI", &BmsInputs::isoSpiConnected},
-    {"CAN", &BmsInputs::canConnected},
-    {"modules", &BmsInputs::modulesPresent},
-    {"temperature sensors", &BmsInputs::tempSensorsPresent},
-    {"voltage sensors", &BmsInputs::voltageSensorsPresent},
-    {"voltage health", &BmsInputs::voltagesGood},
-    {"temperature health", &BmsInputs::tempsGood},
+    {"isoSPI", &BmsInputs::isoSpiConnected, BMSFAULT},
+    {"CAN", &BmsInputs::canConnected, BMSFAULT},
+    {"modules", &BmsInputs::modulesPresent, MISSINGDATA},
+    {"temperature sensors", &BmsInputs::tempSensorsPresent, MISSINGDATA},
+    {"voltage sensors", &BmsInputs::voltageSensorsPresent, MISSINGDATA},
+    {"high voltage", &BmsInputs::voltagesBelowMax, OVERVOLTAGE},
+    {"low voltage", &BmsInputs::voltagesAboveMin, UNDERVOLTAGE},
+    {"high temperature", &BmsInputs::tempsBelowMax, OVERTEMPERATURE},
+    {"low temperature", &BmsInputs::tempsAboveMin, UNDERTEMPERATURE},
 };
 } // namespace
 
-// Host substitute: record shutdown requests without linking GPIO or FreeRTOS.
-extern "C" void TriggerShutdown(ShutDownReason reason) {
-    ++shutdownCalls;
-    lastShutdownReason = reason;
+TEST_CASE_METHOD(ControlFixture, "Shutdown activates logging and retains the mask until the next trip", "[shutdown]") {
+    REQUIRE(board.pa1);
+    REQUIRE_FALSE(errorLoggingActive);
+    constexpr uint8_t mask = (1u << UNDERVOLTAGE) | (1u << OVERTEMPERATURE);
+    TriggerShutdown({mask});
+    CHECK_FALSE(board.pa1);
+    CHECK(errorLoggingActive);
+    CHECK(shutdownReasons.reasons == mask);
+
+    app_deactivateLogging();
+    CHECK_FALSE(errorLoggingActive);
+    CHECK_FALSE(board.pa1);
+    CHECK(shutdownReasons.reasons == mask);
+    TriggerShutdown({1u << MISSINGDATA});
+    CHECK(errorLoggingActive);
+    CHECK(shutdownReasons.reasons == (1u << MISSINGDATA));
 }
 
 TEST_CASE_METHOD(ControlFixture, "Constructor starts Idle and checks immediately", "[control][idle]") {
     step();
     check_outputs(BMS_STATE_READY);
-    CHECK(shutdownCalls == 0);
+    CHECK(board.trips == 0);
+}
+
+TEST_CASE_METHOD(ControlFixture, "Pack validation identifies the failing limit or sensor", "[validation][fault]") {
+    PackReadings pack{};
+    for (auto& module : pack.modules)
+        for (auto& cell : module.cells) cell.voltage_mV = LOW_LIM_MILLIVOLT_U16;
+    auto& module = pack.modules[4];
+    auto& mv = module.cells[6].voltage_mV;
+    auto& temp = module.therms[2].temp_tenth_C;
+    mv = UPPER_LIM_MILLIVOLT_U16;
+    temp = UPPER_LIM_TEMP_TENTH_I16 - 1;
+    validate_inputs(pack, inputs);
+    step();
+    REQUIRE(outputs.state == BMS_STATE_READY);
+    REQUIRE(outputs.reasons.reasons == 0);
+
+    ShutDownReason expected = MISSINGDATA;
+    SECTION("Cell over maximum") { ++mv; expected = OVERVOLTAGE; }
+    SECTION("Cell below minimum") { mv = LOW_LIM_MILLIVOLT_U16 - 1; expected = UNDERVOLTAGE; }
+    SECTION("Thermistor at maximum") { ++temp; expected = OVERTEMPERATURE; }
+    SECTION("Missing voltage") { module.missingCells = 1u << 6; mv = 0; }
+    SECTION("Missing temperature") { module.missingTherms = 1u << 2; ++temp; }
+    validate_inputs(pack, inputs);
+    step();
+    check_fault(1u << expected);
 }
 
 TEST_CASE_METHOD(ControlFixture, "Idle waits for both connections", "[control][idle]") {
@@ -97,7 +140,7 @@ TEST_CASE_METHOD(ControlFixture, "Idle waits for both connections", "[control][i
         step();
         check_outputs(BMS_STATE_IDLE);
     }
-    CHECK(shutdownCalls == 0);
+    CHECK(board.trips == 0);
 }
 
 TEST_CASE_METHOD(ControlFixture, "Idle retries exactly at the configured interval", "[control][idle]") {
@@ -120,7 +163,7 @@ TEST_CASE_METHOD(ControlFixture, "Idle retries exactly at the configured interva
     inputs = healthy_inputs();
     step();
     check_outputs(BMS_STATE_READY);
-    CHECK(shutdownCalls == 0);
+    CHECK(board.trips == 0);
 }
 
 TEST_CASE_METHOD(ControlFixture, "Reconnection waits for the scheduled retry", "[control][idle]") {
@@ -133,7 +176,7 @@ TEST_CASE_METHOD(ControlFixture, "Reconnection waits for the scheduled retry", "
     }
     step();
     check_outputs(BMS_STATE_READY);
-    CHECK(shutdownCalls == 0);
+    CHECK(board.trips == 0);
 }
 
 TEST_CASE_METHOD(ControlFixture, "Idle faults on missing sensors or bad readings after connection", "[control][idle][fault]") {
@@ -145,7 +188,7 @@ TEST_CASE_METHOD(ControlFixture, "Idle faults on missing sensors or bad readings
         DYNAMIC_SECTION(flag.name) {
             inputs.*(flag.member) = false;
             step();
-            check_fault();
+            check_fault(1u << flag.reason);
         }
     }
     SECTION("All modules and sensors missing") {
@@ -153,7 +196,7 @@ TEST_CASE_METHOD(ControlFixture, "Idle faults on missing sensors or bad readings
         inputs.tempSensorsPresent = false;
         inputs.voltageSensorsPresent = false;
         step();
-        check_fault();
+        check_fault(1u << MISSINGDATA);
     }
 }
 
@@ -168,7 +211,7 @@ TEST_CASE_METHOD(ControlFixture, "Ready selects Running or Charging", "[control]
         step();
         check_outputs(BMS_STATE_RUNNING);
     }
-    CHECK(shutdownCalls == 0);
+    CHECK(board.trips == 0);
 }
 
 TEST_CASE_METHOD(ControlFixture, "Operating states fault on every lost health input", "[control][fault]") {
@@ -178,15 +221,15 @@ TEST_CASE_METHOD(ControlFixture, "Operating states fault on every lost health in
                 reach(state);
                 inputs.*(flag.member) = false;
                 step();
-                check_fault();
+                check_fault(1u << flag.reason);
             }
         }
         DYNAMIC_SECTION("State " << state << ": both readings bad") {
             reach(state);
-            inputs.voltagesGood = false;
-            inputs.tempsGood = false;
+            inputs.voltagesBelowMax = false;
+            inputs.tempsBelowMax = false;
             step();
-            check_fault();
+            check_fault((1u << OVERVOLTAGE) | (1u << OVERTEMPERATURE));
         }
     }
 }
@@ -199,7 +242,7 @@ TEST_CASE_METHOD(ControlFixture, "Running and Charging remain stable with health
                 step();
                 check_outputs(state);
             }
-            CHECK(shutdownCalls == 0);
+            CHECK(board.trips == 0);
         }
     }
 }
@@ -215,7 +258,7 @@ TEST_CASE_METHOD(ControlFixture, "Changing charge request returns through Idle a
             check_outputs(BMS_STATE_READY);
             step();
             check_outputs(state == BMS_STATE_RUNNING ? BMS_STATE_CHARGING : BMS_STATE_RUNNING);
-            CHECK(shutdownCalls == 0);
+            CHECK(board.trips == 0);
         }
     }
 }
@@ -225,41 +268,47 @@ TEST_CASE_METHOD(ControlFixture, "Health failures take priority over charge requ
         DYNAMIC_SECTION("Starting state " << state) {
             reach(state);
             inputs.chargingRequested = !inputs.chargingRequested;
-            inputs.voltagesGood = false;
+            inputs.voltagesBelowMax = false;
             step();
-            check_fault();
+            check_fault(1u << OVERVOLTAGE);
         }
     }
 }
 
 TEST_CASE_METHOD(ControlFixture, "Fault stays latched until reset", "[control][fault]") {
-    inputs.voltagesGood = false;
+    inputs.voltagesBelowMax = false;
     step();
-    check_fault();
+    check_fault(1u << OVERVOLTAGE);
     inputs = healthy_inputs();
     for (int tick = 0; tick < 3; ++tick) {
         step();
-        check_fault();
+        check_fault(1u << OVERVOLTAGE);
     }
     inputs.resetRequested = true;
     step();
     check_outputs(BMS_STATE_IDLE);
-    CHECK(shutdownCalls == 1);
+    CHECK(outputs.reasons.reasons == 0);
+    CHECK(shutdownReasons.reasons == (1u << OVERVOLTAGE));
+    CHECK(board.trips == 1);
     inputs.resetRequested = false;
     step();
     check_outputs(BMS_STATE_READY);
-    CHECK(shutdownCalls == 1);
+    CHECK(board.trips == 1);
+    inputs.voltagesAboveMin = false;
+    step();
+    CHECK(board.trips == 2);
+    CHECK(shutdownReasons.reasons == (1u << UNDERVOLTAGE));
 }
 
 TEST_CASE_METHOD(ControlFixture, "Reset rechecks persistent faults", "[control][fault]") {
-    inputs.tempsGood = false;
+    inputs.tempsBelowMax = false;
     step();
-    check_fault();
+    check_fault(1u << OVERTEMPERATURE);
     inputs.resetRequested = true;
     step();
     check_outputs(BMS_STATE_IDLE);
     inputs.resetRequested = false;
     step();
     check_outputs(BMS_STATE_FAULT);
-    CHECK(shutdownCalls == 2);
+    CHECK(board.trips == 2);
 }

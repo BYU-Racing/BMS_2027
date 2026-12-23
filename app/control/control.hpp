@@ -1,9 +1,8 @@
 
 #pragma once
 
-#include "SafetyCircuit.h"
+#include "safety_circuit.h"
 #include <cstdint>
-
 
 
 enum {
@@ -69,5 +68,5 @@ class ControlLogic {
     BmsContext ctx;
 
     void enter_idle();
-    void trigger_fault(ShutDownReason reason);
+    void trigger_fault(ShutDownReasons reasons);
 };

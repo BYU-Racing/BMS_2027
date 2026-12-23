@@ -2,16 +2,27 @@
 #include "trace.hpp"
 #include <algorithm>
 #include <iomanip>
+#include <iterator>
+#include <string>
 #include <stdexcept>
 #include "byu_racing_can.h"
-#include "validation.hpp"
 
-Sim::Sim(std::ostream& trace, int devices) : out(trace), enabled(devices) {
+// Bind scenario inputs to the same objects used by the firmware tasks.
+extern PackReadings packData;
+extern BmsInputs inputs;
+extern BmsOutputs outputs;
+
+Sim::Sim(std::ostream& trace, int devices)
+    : pack(packData), inputs(::inputs), outputs(::outputs), out(trace), enabled(devices) {
     board.reset();
+    app_init();
+    pack = {};
+    inputs = {};
+    outputs = {};
     out << std::boolalpha;
     if (enabled & Flash) ready = success = storage.init();
-    if (enabled & CAN) can_buses_init();
     if (enabled & Pack) enabled |= Shutdown;
+    if (enabled & (CAN | Shutdown)) can_buses_init();
     if (enabled & Shutdown) SafetyCircuit_Init();
     inputs.isoSpiConnected = inputs.canConnected = inputs.modulesPresent = true;
     for (int i = 0; i < NUM_MODULES; ++i) {
@@ -124,22 +135,26 @@ void Sim::writeCAN() {
 void Sim::step() {
     static const char* reasons[] = {"OVERVOLTAGE","UNDERVOLTAGE","UNDERTEMPERATURE",
         "OVERTEMPERATURE","OVERCURRENTDEVICE","MISSINGDATA","BMSFAULT"};
-    if (enabled & Pack) {
-        validate_inputs(pack, inputs);
-        controller.control_step(inputs,outputs);
-    }
-    // Match the BMS control task. MotorCAN has no periodic retry in firmware.
-    if (enabled & CAN) can_bus_service(&DataCAN);
+    if (enabled & Pack) app_ControlTask();
+    if ((enabled & (CAN | Shutdown)) && ms % 100 == 0) app_WriteCANLines();
     out << R"({"t_ms":)" << ms;
     if (enabled & Pack) writePackFields(out,pack,inputs,outputs);
     if (enabled & Flash) writeFlash();
     if (enabled & CAN) writeCAN();
     if (enabled & Shutdown) {
+        const unsigned mask = shutdownReasons.reasons;
+        std::string names;
+        for (unsigned i = 0; i < std::size(reasons); ++i) {
+            if (!(mask & (1u << i))) continue;
+            if (!names.empty()) names += ", ";
+            names += reasons[i];
+        }
         out << R"(,"shutdown":{"pa1":)" << board.pa1 << R"(,"trips":)" << board.trips
-            << R"(,"wakes":)" << board.wakes << R"(,"reason":)"
-            << std::quoted(board.trips ? reasons[shutdownReason] : "") << '}';
+            << R"(,"loggingActive":)" << errorLoggingActive << R"(,"reasonMask":)" << mask
+            << R"(,"reason":)" << std::quoted(names) << '}';
     }
     out << "}\n" << std::flush;
     if (!out) throw std::runtime_error("Trace write failed");
     ms += BMS_CONTROL_PERIOD_MS;
+    board.tick = ms;
 }

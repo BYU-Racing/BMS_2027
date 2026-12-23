@@ -4,33 +4,17 @@ static bool connections_ready(const BmsInputs& inputs) {
   return inputs.isoSpiConnected && inputs.canConnected;
 }
 
-// Returns true if inputs are all good, false if not
+// Capture every failed check on the shutdown tick.
 static bool check_operating_inputs(const BmsInputs& inputs, BmsOutputs& outputs) {
-  if(!connections_ready(inputs)){
-    outputs.reasons |= 1u << ShutDownReason::BMSFAULT;
-    return false;
-  }
-  if(!inputs.modulesPresent || !inputs.tempSensorsPresent || !inputs.voltageSensorsPresent){
-    outputs.reasons |= 1u << ShutDownReason::MISSINGDATA;
-    return false;
-  }
-  if(!inputs.voltagesBelowMax){
-    outputs.reasons |= 1u << ShutDownReason::OVERVOLTAGE;
-    return false;
-  }
-  if(!inputs.voltagesAboveMin){
-    outputs.reasons |= 1u << ShutDownReason::UNDERVOLTAGE;
-    return false;
-  }
-  if(!inputs.tempsBelowMax){
-    outputs.reasons |= 1u << ShutDownReason::OVERTEMPERATURE;
-    return false;
-  }
-  if(!inputs.tempsAboveMin){
-    outputs.reasons |= 1u << ShutDownReason::UNDERTEMPERATURE;
-    return false;
-  }
-  return true;
+  uint8_t mask = 0;
+  if (!connections_ready(inputs)) mask |= 1u << BMSFAULT;
+  if (!inputs.modulesPresent || !inputs.tempSensorsPresent || !inputs.voltageSensorsPresent) mask |= 1u << MISSINGDATA;
+  if (!inputs.voltagesBelowMax) mask |= 1u << OVERVOLTAGE;
+  if (!inputs.voltagesAboveMin) mask |= 1u << UNDERVOLTAGE;
+  if (!inputs.tempsBelowMax) mask |= 1u << OVERTEMPERATURE;
+  if (!inputs.tempsAboveMin) mask |= 1u << UNDERTEMPERATURE;
+  outputs.reasons.reasons = mask;
+  return mask == 0;
 }
 
 ControlLogic::ControlLogic() : ctx{BMS_STATE_IDLE, 0} {
@@ -47,7 +31,6 @@ void ControlLogic::trigger_fault(ShutDownReasons reasons) {
 }
 
 void ControlLogic::control_step(const BmsInputs& inputs, BmsOutputs& outputs) {
-  // Previous state and output logic, retained for comparison.
   switch (ctx.state) {
     case BMS_STATE_IDLE:
       if (ctx.idleRetryTicks > 0) {
@@ -62,7 +45,7 @@ void ControlLogic::control_step(const BmsInputs& inputs, BmsOutputs& outputs) {
         break;
       }
 
-      if (operating_inputs_good(inputs)) {
+      if (check_operating_inputs(inputs, outputs)) {
         ctx.state = BMS_STATE_READY;
       } else {
         trigger_fault(outputs.reasons);
@@ -70,7 +53,7 @@ void ControlLogic::control_step(const BmsInputs& inputs, BmsOutputs& outputs) {
       break;
 
     case BMS_STATE_READY:
-      if (!operating_inputs_good(inputs)) {
+      if (!check_operating_inputs(inputs, outputs)) {
         trigger_fault(outputs.reasons);
       } else {
         ctx.state = inputs.chargingRequested ? BMS_STATE_CHARGING : BMS_STATE_RUNNING;
@@ -78,7 +61,7 @@ void ControlLogic::control_step(const BmsInputs& inputs, BmsOutputs& outputs) {
       break;
 
     case BMS_STATE_RUNNING:
-      if (!operating_inputs_good(inputs)) {
+      if (!check_operating_inputs(inputs, outputs)) {
         trigger_fault(outputs.reasons);
       } else if (inputs.chargingRequested) {
         enter_idle();
@@ -86,7 +69,7 @@ void ControlLogic::control_step(const BmsInputs& inputs, BmsOutputs& outputs) {
       break;
 
     case BMS_STATE_CHARGING:
-      if (!operating_inputs_good(inputs)) {
+      if (!check_operating_inputs(inputs, outputs)) {
         trigger_fault(outputs.reasons);
       } else if (!inputs.chargingRequested) {
         enter_idle();
@@ -95,11 +78,13 @@ void ControlLogic::control_step(const BmsInputs& inputs, BmsOutputs& outputs) {
 
     case BMS_STATE_FAULT:
       if (inputs.resetRequested) {
+        outputs.reasons = {};
         enter_idle();
       }
       break;
 
     default:
+      outputs.reasons.reasons = 1u << BMSFAULT;
       trigger_fault(outputs.reasons);
       ctx.idleRetryTicks = 0;
       break;

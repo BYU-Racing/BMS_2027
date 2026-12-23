@@ -1,4 +1,5 @@
 #pragma once
+#include "app_bridge.h"
 #include "bms_data.h"
 #include "can_buses.h"
 #include "control.hpp"
@@ -16,12 +17,14 @@ struct Transfer {
 
 struct Board {
     bool pa1 = false, online = true, writeProtected = false;
-    unsigned trips = 0, wakes = 0, programs = 0, erases = 0;
+    uint32_t tick = 0;
+    unsigned trips = 0, programs = 0, erases = 0;
     std::vector<Transfer> traffic;
     void reset();
 };
 extern Board board;
-extern "C" ShutDownReason shutdownReason;
+extern "C" ShutDownReasons shutdownReasons;
+extern bool errorLoggingActive;
 
 enum Devices { Pack = 1, Flash = 2, CAN = 4, Shutdown = 8, All = 15 };
 
@@ -29,9 +32,9 @@ class Sim {
 public:
     Sim(std::ostream& trace, int devices);
     int ms = 0;
-    PackReadings pack{};
-    BmsInputs inputs{};
-    BmsOutputs outputs{};
+    PackReadings& pack;
+    BmsInputs& inputs;
+    BmsOutputs& outputs;
     FlashStorage storage;
 
     void step();
@@ -47,7 +50,6 @@ public:
 private:
     std::ostream& out;
     int enabled;
-    ControlLogic controller;
     const char* operation = "Init";
     bool ready = false, success = false;
     void writeFlash();

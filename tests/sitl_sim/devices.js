@@ -29,6 +29,8 @@ function deviceEvents(f, prev, add) {
   if (shutdown && (shutdown.pa1 !== prev?.shutdown?.pa1 || shutdown.trips !== prev?.shutdown?.trips)) {
     add(shutdown.pa1 ? "ok" : "fault", shutdown.pa1 ? "PA1 set high" : "PA1 low · " + shutdown.reason);
   }
+  if (shutdown && shutdown.loggingActive !== prev?.shutdown?.loggingActive && shutdown.loggingActive != null)
+    add(shutdown.loggingActive ? "warning" : "ok", shutdown.loggingActive ? "Error logging active" : "Error logging inactive");
   if (!can) return;
   const last = prev?.can;
   if (!last || can.online !== last.online) add(can.online ? "ok" : "fault",can.online ? "CAN online" : "CAN disconnected");
@@ -132,7 +134,10 @@ function renderDevices(f) {
     card("shutdownData","Shutdown circuit",s.pa1 ? "ok" : "fault",s.pa1 ? "PA1 high" : "PA1 low",{
       "Controller request":f.modules ? (f.shutdownCircuitClosed ? "Closed" : "Open") : "Standalone",
       "GPIO output":s.pa1 ? "SET" : "RESET", "Shutdown calls":s.trips,
-      "Last reason":s.reason || "—", "Logger notifications":s.wakes
+      "Last shutdown reasons":s.reason || "—",
+      "Error logging":s.loggingActive == null ? "—" : s.loggingActive ? "Active" : "Inactive",
+      ...(s.wakes == null ? {} : {"Logger notifications":s.wakes}),
+      "Reason mask":s.reasonMask == null ? "—" : hex(s.reasonMask,2)
     });
   }
 }

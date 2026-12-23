@@ -1,4 +1,5 @@
 #include "sim.hpp"
+#include "bms_limits.h"
 #include <chrono>
 #include <filesystem>
 #include <fstream>
@@ -30,9 +31,12 @@ static void combined(Sim& sim) {
   sim.inputs.resetRequested = sim.ms == 4000;
   // Outputs and pin observations here are from the previous 10 ms step.
   if (sim.ms == 2000 + BMS_CONTROL_PERIOD_MS)
-    check(sim.outputs.state == BMS_STATE_FAULT && board.wakes == 1, "Expected shutdown");
+    check(sim.outputs.state == BMS_STATE_FAULT && errorLoggingActive &&
+          shutdownReasons.reasons == (1u << BMSFAULT), "Expected CAN loss shutdown");
   if (sim.ms == 4000 + 3 * BMS_CONTROL_PERIOD_MS)
-    check(sim.outputs.state == BMS_STATE_RUNNING && !board.pa1, "Check reset and PA1 independently");
+    check(sim.outputs.state == BMS_STATE_RUNNING && !board.pa1 &&
+          sim.outputs.reasons.reasons == 0 && shutdownReasons.reasons == (1u << BMSFAULT),
+          "Reset should clear the controller mask but preserve PA1 and the last trip");
 }
 
 static void flash(Sim& sim) {
@@ -80,9 +84,9 @@ static void can_tx(Sim& sim) {
   }
   // One ring slot stays empty. The last send during the stall must fail.
   if (sim.ms == stall) tx.blocked = true;
+  if (sim.ms == resume - 50) tx.blocked = false;
   if (sim.ms == resume) {
     check(tx.tx == stall / period, "Transmitted during stall");
-    tx.blocked = false;
     return; // Let the periodic service drain the queue without another write.
   }
   if (sim.ms == resume + BMS_CONTROL_PERIOD_MS)
@@ -95,11 +99,33 @@ static void can_tx(Sim& sim) {
 }
 
 static void shutdown(Sim& sim) {
-  if (sim.ms == 1000) TriggerShutdown(OVERTEMPERATURE);
-  if (sim.ms == 2000) SafetyCircuit_Init();
-  if (sim.ms == 3000) TriggerShutdown(MISSINGDATA);
+  if (sim.ms == 1000) TriggerShutdown({1u << OVERTEMPERATURE});
+  if (sim.ms == 2000) {
+    check(errorLoggingActive && !board.pa1, "Shutdown failed to activate logging");
+    app_deactivateLogging();
+    SafetyCircuit_Init();
+  }
+  if (sim.ms == 2500) check(!errorLoggingActive && board.pa1, "Logging did not stop");
+  constexpr uint8_t mask = (1u << MISSINGDATA) | (1u << OVERCURRENTDEVICE);
+  if (sim.ms == 3000) TriggerShutdown({mask});
   if (sim.ms == 3000 + BMS_CONTROL_PERIOD_MS)
-    check(!board.pa1 && board.wakes == 2 && shutdownReason == MISSINGDATA, "Missing shutdown flag or reason");
+    check(!board.pa1 && board.trips == 2 && errorLoggingActive && shutdownReasons.reasons == mask, "Wrong shutdown mask");
+}
+
+static void multiple_faults(Sim& sim) {
+  if (sim.ms == 1000) {
+    check(sim.outputs.state == BMS_STATE_RUNNING, "Expected healthy pack before injection");
+    sim.pack.modules[0].cells[0].voltage_mV = UPPER_LIM_MILLIVOLT_U16 + 1;
+    sim.pack.modules[1].cells[0].voltage_mV = LOW_LIM_MILLIVOLT_U16 - 1;
+    sim.pack.modules[2].therms[0].temp_tenth_C = UPPER_LIM_TEMP_TENTH_I16;
+    sim.pack.modules[3].missingCells = 1;
+  }
+  if (sim.ms == 1000 + BMS_CONTROL_PERIOD_MS) {
+    constexpr auto expected = (1u << OVERVOLTAGE) | (1u << UNDERVOLTAGE) |
+                              (1u << OVERTEMPERATURE) | (1u << MISSINGDATA);
+    check(sim.outputs.reasons.reasons == expected && shutdownReasons.reasons == expected &&
+          !board.pa1 && board.trips == 1 && errorLoggingActive, "Expected one trip with four reasons");
+  }
 }
 
 static void overheating(Sim& sim) {
@@ -108,7 +134,8 @@ static void overheating(Sim& sim) {
     sim.pack.modules[4].therms[2].temp_tenth_C = 750;
   }
   if (sim.ms == 2000 + BMS_CONTROL_PERIOD_MS)
-    check(!sim.inputs.tempsGood && sim.outputs.state == BMS_STATE_FAULT && !board.pa1,
+    check(!sim.inputs.tempsBelowMax && sim.outputs.state == BMS_STATE_FAULT && !board.pa1 &&
+          shutdownReasons.reasons == (1u << OVERTEMPERATURE),
           "Expected overtemperature shutdown");
 }
 
@@ -127,6 +154,7 @@ static const Scenario scenarios[] = {{"combined", All, 5500, combined},
                                      {"can", CAN, 5500, can},
                                      {"can_tx", CAN, 1500 + CAN_TX_SIZE * 100, can_tx},
                                      {"shutdown", Shutdown, 5500, shutdown},
+                                     {"multiple_faults", Pack | Shutdown, 3000, multiple_faults},
                                      {"overheating", Pack | Shutdown, 3500, overheating}};
 
 int main(int argc, char** argv) try {

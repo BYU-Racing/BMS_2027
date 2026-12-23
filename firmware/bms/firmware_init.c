@@ -6,6 +6,8 @@
 #include "quadspi.h"
 #include "spi.h"
 #include "usart.h"
+#include "app_bridge.h"
+#include "safety_circuit.h"
 
 void firmware_init(void) {
   MX_GPIO_Init();
@@ -17,4 +19,6 @@ void firmware_init(void) {
   MX_FDCAN3_Init();
 
   can_buses_init();
+  app_init();
+  SafetyCircuit_Init();
 }

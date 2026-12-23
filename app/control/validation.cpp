@@ -11,7 +11,6 @@ void validate_inputs(const PackReadings& pack, BmsInputs& inputs) {
   inputs.voltagesAboveMin      = true;
   inputs.tempsBelowMax         = true;
   inputs.tempsAboveMin         = true;
-  inputs.tempsGood             = true;
   inputs.voltageSensorsPresent = true;
   inputs.tempSensorsPresent    = true;
 
@@ -19,7 +18,9 @@ void validate_inputs(const PackReadings& pack, BmsInputs& inputs) {
   for (const ModuleReadings& module : pack.modules) {
 
     // Check each cell's voltage
-    for (const CellReading& cell : module.cells) {
+    for (int i = 0; i < CELLS_PER_MODULE; ++i) {
+      if (module.missingCells & (1u << i)) continue;
+      const auto& cell = module.cells[i];
       if (cell.voltage_mV > UPPER_LIM_MILLIVOLT_U16) {
         inputs.voltagesBelowMax = false;
       }
@@ -29,7 +30,9 @@ void validate_inputs(const PackReadings& pack, BmsInputs& inputs) {
     }
 
     // Check each thermistor's temperature
-    for (const TempReading& temp : module.therms) {
+    for (int i = 0; i < NUM_THERM_PER_MODULE; ++i) {
+      if (module.missingTherms & (1u << i)) continue;
+      const auto& temp = module.therms[i];
       if (temp.temp_tenth_C >= UPPER_LIM_TEMP_TENTH_I16) {
         inputs.tempsBelowMax = false;
       }

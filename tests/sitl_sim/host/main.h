@@ -28,6 +28,7 @@ typedef FDCAN_TxHeaderTypeDef FDCAN_RxHeaderTypeDef;
 extern "C" {
 #endif
 void Error_Handler(void);
+uint32_t HAL_GetTick(void);
 int HAL_FDCAN_ConfigGlobalFilter(FDCAN_HandleTypeDef*, int, int, int, int);
 int HAL_FDCAN_Start(FDCAN_HandleTypeDef*);
 int HAL_FDCAN_ActivateNotification(FDCAN_HandleTypeDef*, int, int);

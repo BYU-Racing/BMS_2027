@@ -6,29 +6,39 @@
 #include "validation.hpp"
 #include <utility>
 
-ControlLogic control;
-BmsInputs    inputs;
-BmsOutputs   outputs;
-PackReadings packData;
+#if defined(FW_BMS)
+// extra includes
+#endif
 
+ControlLogic control;
+BmsInputs    inputs{};
+BmsOutputs   outputs{};
+PackReadings packData{};
+
+// CAN data structs
 MotorCanData motorData{};
 DataCanData  canData{};
+
+// Error logging/shutdown circuit
+bool errorLoggingActive = false;
 
 extern "C" void app_init() {
   control = ControlLogic();
 }
 
-#if defined(FW_BMS)
-#include "can_buses.h"
-#endif
+extern "C" void app_activateLogging() {
+  errorLoggingActive = true;
+}
+
+extern "C" void app_deactivateLogging() {
+  errorLoggingActive = false;
+}
+
+/* ===== RTOS Tasks ===== */
 
 extern "C" void app_ControlTask() {
   validate_inputs(packData, inputs);
   control.control_step(inputs, outputs);
-
-#if defined(FW_BMS)
-    can_bus_service(&DataCAN);
-#endif
 }
 
 extern "C" void app_DataAcquisitionTask() {
@@ -48,4 +58,13 @@ extern "C" void app_ReadCANLines() {
 
 extern "C" void app_WriteCANLines() { // Gets called every 100ms
   // Call a function that writes normal telemetry messages onto CAN lines
+
+  if (errorLoggingActive) {
+    LogErrors();
+  }
+
+  #if defined(FW_BMS)
+  can_bus_service(&DataCAN);
+  #endif
 }
+

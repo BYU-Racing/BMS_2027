@@ -2,7 +2,6 @@
 #include "fdcan.h"
 #include "flash_qspi.h"
 #include "stm32g4xx_hal.h"
-#include "cmsis_os2.h"
 #include <algorithm>
 #include <cstdlib>
 #include <cstring>
@@ -11,15 +10,15 @@
 Board board;
 extern "C" {
 FDCAN_HandleTypeDef hfdcan2, hfdcan3;
-osThreadId_t ErrorLoggingTaskHandle = &board;
 }
 static std::vector<uint8_t> chip;
 
 void Board::reset() {
     *this = {};
+    shutdownReasons = {};
     hfdcan2 = hfdcan3 = {};
     chip.assign(EXT_FLASH_CAPACITY_BYTES, 0xff);
-    ErrorLoggingTaskHandle = this;
+    app_deactivateLogging();
 }
 
 // QSPI boundary. The production FlashStorage selects addresses and handles recovery.
@@ -61,10 +60,7 @@ void HAL_GPIO_WritePin(int port, int pin, int level) {
     if (!board.pa1) ++board.trips;
 }
 
-uint32_t osThreadFlagsSet(osThreadId_t thread, uint32_t flags) {
-    if (thread == ErrorLoggingTaskHandle && (flags & 1)) ++board.wakes;
-    return flags;
-}
+uint32_t HAL_GetTick() { return board.tick; }
 
 void Error_Handler() { std::abort(); }
 int HAL_FDCAN_ConfigGlobalFilter(FDCAN_HandleTypeDef*, int, int, int, int) { return HAL_OK; }

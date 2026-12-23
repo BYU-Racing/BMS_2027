@@ -1,6 +1,7 @@
 #pragma once
 
 #include <stdio.h>
+#include <stdint.h>
 
 
 //Will want to latch the reasons later
@@ -32,19 +33,21 @@ typedef enum {
 } ShutDownReason;
 
 typedef struct {
-  uint8_t reasons;
+  uint8_t reasons; // Bitmask of shutdown reasons
 } ShutDownReasons;
 
 #ifdef __cplusplus
 extern "C" {
 #endif
 
-//Call whenever you need to trigger the shutdown circuit.
-//This will also store the reason for the shutdown in a global variable
-//And log it on the CAN line. 
+
+// Drive PA1 low, save the mask and notify the logging task.
 void TriggerShutdown(ShutDownReasons reasons);
 
 void SafetyCircuit_Init(void);
+
+// Write errors to CAN bus
+void LogErrors();
 
 #ifdef __cplusplus
 }

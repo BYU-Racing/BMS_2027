@@ -29,7 +29,7 @@
 /* USER CODE BEGIN Includes */
 #include "app_bridge.h"
 #include "board.h"
-#include "SafetyCircuit.h"
+#include "safety_circuit.h"
 
 /* USER CODE END Includes */
 
@@ -51,9 +51,6 @@
 /* Private variables ---------------------------------------------------------*/
 /* USER CODE BEGIN Variables */
 
-// I'm not sure if this is the right spot
-// But gives us a global variable to store the reason for the shutdown
-extern ShutDownReason shutdownReason;
 
 /* USER CODE END Variables */
 /* Definitions for ControlTask */
@@ -98,13 +95,6 @@ const osThreadAttr_t WriteCANLines_attributes = {
   .priority = (osPriority_t) osPriorityBelowNormal3,
   .stack_size = 128 * 4
 };
-/* Definitions for ErrorLoggingTask */
-osThreadId_t ErrorLoggingTaskHandle;
-const osThreadAttr_t ErrorLoggingTask_attributes = {
-  .name = "ErrorLoggingTask",
-  .priority = (osPriority_t) osPriorityLow,
-  .stack_size = 512 * 4
-};
 
 /* Private function prototypes -----------------------------------------------*/
 /* USER CODE BEGIN FunctionPrototypes */
@@ -117,7 +107,6 @@ void StartTaskDataLogging(void *argument);
 void StartBlinkyTask(void *argument);
 void StartReadCANLines(void *argument);
 void StartWriteCANLines(void *argument);
-void StartErrorLoggingTask(void *argument);
 
 void MX_FREERTOS_Init(void); /* (MISRA C 2004 rule 8.1) */
 
@@ -166,9 +155,6 @@ void MX_FREERTOS_Init(void) {
 
   /* creation of WriteCANLines */
   WriteCANLinesHandle = osThreadNew(StartWriteCANLines, NULL, &WriteCANLines_attributes);
-
-  /* creation of ErrorLoggingTask */
-  ErrorLoggingTaskHandle = osThreadNew(StartErrorLoggingTask, NULL, &ErrorLoggingTask_attributes);
 
   /* USER CODE BEGIN RTOS_THREADS */
 #endif
@@ -311,38 +297,6 @@ void StartWriteCANLines(void *argument)
     osDelay(100);
   }
   /* USER CODE END StartWriteCANLines */
-}
-
-/* USER CODE BEGIN Header_StartErrorLoggingTask */
-/**
-* @brief Function implementing the ErrorLoggingTask thread.
-* @param argument: Not used
-* @retval None
-*/
-/* USER CODE END Header_StartErrorLoggingTask */
-void StartErrorLoggingTask(void *argument)
-{
-  /* USER CODE BEGIN StartErrorLoggingTask */
-  /* Infinite loop */
-  
-  // Wait for the flag to start the task.     
-    osThreadFlagsWait(
-        0x01,
-        osFlagsWaitAny,
-        osWaitForever
-    );
-    
-  // Get the reason for the shutdown
-  ShutDownReason reason = shutdownReason;
-
-  for(;;)
-  {
-
-    //Log messages to the CAN Line
-    osDelay(1);
-
-  }
-  /* USER CODE END StartErrorLoggingTask */
 }
 
 /* Private application code --------------------------------------------------*/
