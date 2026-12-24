@@ -1,6 +1,6 @@
 cmake_minimum_required(VERSION 3.22)
 project(BmsSitl LANGUAGES C CXX)
-set(CMAKE_CXX_STANDARD 17)
+set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 get_filename_component(repo "${CMAKE_CURRENT_SOURCE_DIR}/../.." ABSOLUTE)
 set(app "${repo}/app")

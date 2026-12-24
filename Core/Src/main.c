@@ -19,6 +19,7 @@
 /* Includes ------------------------------------------------------------------*/
 #include "main.h"
 #include "cmsis_os.h"
+#include "crc.h"
 #include "usart.h"
 #include "usb_device.h"
 
@@ -97,6 +98,7 @@ int main(void)
   /* USER CODE END SysInit */
 
   /* Initialize all configured peripherals */
+  MX_CRC_Init();
   /* USER CODE BEGIN 2 */
   firmware_init();
   /* USER CODE END 2 */

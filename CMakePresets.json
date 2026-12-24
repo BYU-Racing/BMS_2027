@@ -55,6 +55,14 @@
                 "BOARD": "nucleo_g474re",
                 "FIRMWARE": "peripheral_test"
             }
+        },
+        {
+            "name": "Bootloader",
+            "inherits": "Debug",
+            "cacheVariables": {
+                "BOARD": "master",
+                "FIRMWARE": "bootloader"
+            }
         }
     ],
     "buildPresets": [
@@ -69,6 +77,7 @@
         { "name": "Blinky",   "configurePreset": "Blinky" },
         { "name": "Bms",      "configurePreset": "Bms" },
         { "name": "QspiTest", "configurePreset": "QspiTest" },
-        { "name": "QspiTest_dev", "configurePreset": "QspiTest_dev" }
+        { "name": "QspiTest_dev", "configurePreset": "QspiTest_dev" },
+        { "name": "Bootloader", "configurePreset": "Bootloader" }
     ]
 }

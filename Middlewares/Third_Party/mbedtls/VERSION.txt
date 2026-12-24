@@ -1,0 +1,3 @@
+Mbed TLS v3.6.8
+https://github.com/Mbed-TLS/mbedtls
+Trimmed for SHA-256 support only.

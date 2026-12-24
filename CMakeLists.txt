@@ -4,7 +4,7 @@ set(CMAKE_C_STANDARD 11)
 set(CMAKE_C_STANDARD_REQUIRED ON)
 set(CMAKE_C_EXTENSIONS ON)
 
-set(CMAKE_CXX_STANDARD 17)
+set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF)
 
@@ -48,9 +48,10 @@ set_property(CACHE FIRMWARE PROPERTY STRINGS
     blinky
     bms
     peripheral_test
+    bootloader
 )
 
-if(NOT FIRMWARE MATCHES "^(blinky|bms|peripheral_test)$")
+if(NOT FIRMWARE MATCHES "^(blinky|bms|peripheral_test|bootloader)$")
     message(FATAL_ERROR "Unknown FIRMWARE: ${FIRMWARE}")
 endif()
 
@@ -82,6 +83,13 @@ if(NOT BOARD MATCHES "^(master|nucleo_g474re)$")
 endif()
 
 message(STATUS "Selected board: ${BOARD}")
+
+if(FIRMWARE STREQUAL "bootloader")
+    add_subdirectory("firmware/bootloader")
+    return()
+endif()
+
+# ===== BMS Code Includes ===== #
 
 # Add Board subdirectory
 add_subdirectory("board/${BOARD}")
