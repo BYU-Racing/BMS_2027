@@ -36,13 +36,20 @@ typedef struct {
   uint8_t reasons; // Bitmask of shutdown reasons
 } ShutDownReasons;
 
+typedef struct {
+  ShutDownReasons reasons;
+  int16_t errorModule;
+  int16_t errorVoltageSensor;
+  int16_t errorTempSensor;
+} ErrorMessages;
+
 #ifdef __cplusplus
 extern "C" {
 #endif
 
 
 // Drive PA1 low, save the mask and notify the logging task.
-void TriggerShutdown(ShutDownReasons reasons);
+void TriggerShutdown(ShutDownReasons reasons, int16_t errorModule, int16_t errorVoltageSensor, int16_t errorTempSensor);
 
 void SafetyCircuit_Init(void);
 

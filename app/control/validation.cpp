@@ -13,7 +13,8 @@ void validate_inputs(const PackReadings& pack, BmsInputs& inputs) {
   inputs.tempsAboveMin         = true;
   inputs.voltageSensorsPresent = true;
   inputs.tempSensorsPresent    = true;
-
+  //Keep track of which module to report when faults occur.
+  int16_t ModuleIndex = 0;
   // Check each module
   for (const ModuleReadings& module : pack.modules) {
 
@@ -23,9 +24,15 @@ void validate_inputs(const PackReadings& pack, BmsInputs& inputs) {
       const auto& cell = module.cells[i];
       if (cell.voltage_mV > UPPER_LIM_MILLIVOLT_U16) {
         inputs.voltagesBelowMax = false;
+        // Save the module and sensor index for error reporting
+        inputs.errorModule = ModuleIndex;
+        inputs.errorVoltageSensor = i;
       }
       if (cell.voltage_mV < LOW_LIM_MILLIVOLT_U16) {
         inputs.voltagesAboveMin = false;
+        // Save the module and sensor index for error reporting
+        inputs.errorModule = ModuleIndex;
+        inputs.errorVoltageSensor = i;
       }
     }
 
@@ -35,6 +42,9 @@ void validate_inputs(const PackReadings& pack, BmsInputs& inputs) {
       const auto& temp = module.therms[i];
       if (temp.temp_tenth_C >= UPPER_LIM_TEMP_TENTH_I16) {
         inputs.tempsBelowMax = false;
+        // Save the module and sensor index for error reporting
+        inputs.errorModule = ModuleIndex;
+        inputs.errorTempSensor = i;
       }
     }
 
@@ -45,5 +55,6 @@ void validate_inputs(const PackReadings& pack, BmsInputs& inputs) {
     if (inputs.tempSensorsPresent) {
       inputs.tempSensorsPresent = !module.missingTherms;
     }
+  ModuleIndex++;
   }
 }

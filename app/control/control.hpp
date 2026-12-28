@@ -37,6 +37,10 @@ struct BmsInputs {
 
     /* Manual fault-reset request. */
     bool resetRequested;
+
+    int16_t errorModule;
+    int16_t errorVoltageSensor;
+    int16_t errorTempSensor;
 };
 
 struct BmsOutputs {
