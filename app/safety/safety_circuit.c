@@ -17,7 +17,7 @@ void TriggerShutdown(ShutDownReasons reasons, int16_t errorModule, int16_t error
   HAL_GPIO_WritePin(GPIOA, GPIO_PIN_1, GPIO_PIN_RESET);
 
   // Activate logging
-  //app_activateLogging();
+  app_activateLogging();
   
   shutdownReasons = reasons;
   ErrorMessages errorMessages;
