@@ -7,7 +7,7 @@
         {
             "type": "stlinkgdbtarget",
             "request": "launch",
-            "name": "STM32Cube: Launch ST-Link GDB Server",
+            "name": "Bootloader - Normal",
             "origin": "snippet",
             "cwd": "${workspaceFolder}",
             "runEntry": "main",
@@ -17,7 +17,19 @@
                 }
             ]
         },
-        
+        {
+            "type": "stlinkgdbtarget",
+            "request": "launch",
+            "name": "Bootloader - Loopback Test",
+            "origin": "snippet",
+            "cwd": "${workspaceFolder}",
+            "runEntry": "main",
+            "imagesAndSymbols": [
+                {
+                    "imageFileName": "${workspaceFolder}/build/BootloaderLoopback/bootloader_loopback.elf"
+                }
+            ]
+        },
         {
             "name": "Debug Unit Tests Windows",
             "type": "cppvsdbg",
@@ -27,6 +39,5 @@
             "preLaunchTask": "Build Unit Tests Windows",
             "stopAtEntry": false,
         }
-
     ]
 }

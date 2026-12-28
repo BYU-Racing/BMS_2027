@@ -28,6 +28,7 @@
         "Ninja"
     ],
     "cmake.modifyLists.addNewSourceFiles": "no",
+    "stm32cube-ide-clangd.enable": false,
     "stm32cube-ide-clangd.path": "cube",
     "stm32cube-ide-clangd.arguments": [
         "starm-clangd",

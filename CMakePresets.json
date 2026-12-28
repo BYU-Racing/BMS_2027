@@ -63,6 +63,14 @@
                 "BOARD": "master",
                 "FIRMWARE": "bootloader"
             }
+        },
+        {
+            "name": "BootloaderLoopback",
+            "inherits": "Bootloader",
+            "cacheVariables": {
+                "BOARD": "nucleo_g474re",
+                "BOOTLOADER_MODE": "loopback"
+            }
         }
     ],
     "buildPresets": [
@@ -78,6 +86,7 @@
         { "name": "Bms",      "configurePreset": "Bms" },
         { "name": "QspiTest", "configurePreset": "QspiTest" },
         { "name": "QspiTest_dev", "configurePreset": "QspiTest_dev" },
-        { "name": "Bootloader", "configurePreset": "Bootloader" }
+        { "name": "Bootloader", "configurePreset": "Bootloader" },
+        { "name": "BootloaderLoopback", "configurePreset": "BootloaderLoopback" }
     ]
 }

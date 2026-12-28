@@ -46,8 +46,10 @@ void Bootloader::state_machine() {
         frames_to_write_ = FRAMES_FROM_BYTES(new_metadata_.length_bytes);
         state_           = BootldrState::RECEIVING_IMAGE;
       } else {
-        meta_frames_received_ = 0;
-        state_                = BootldrState::RECEIVING_META;
+        // meta_frames_received_ = 0;
+        // state_                = BootldrState::RECEIVING_META;
+        state_ = BootldrState::ERROR;
+        return;
       }
       break;
     }

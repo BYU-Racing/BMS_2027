@@ -114,7 +114,19 @@ void HAL_FDCAN_MspInit(FDCAN_HandleTypeDef* fdcanHandle)
   if(fdcanHandle->Instance==FDCAN2)
   {
   /* USER CODE BEGIN FDCAN2_MspInit 0 */
+  #ifdef BOOTLOADER_LOOPBACK
+    __HAL_RCC_FDCAN_CONFIG(RCC_FDCANCLKSOURCE_PCLK1);
+    __HAL_RCC_FDCAN_CLK_ENABLE();
 
+    fdcanHandle->Init.Mode = FDCAN_MODE_INTERNAL_LOOPBACK;
+    fdcanHandle->Init.NominalPrescaler = 4;
+    fdcanHandle->Init.NominalTimeSeg1 = 13;
+    fdcanHandle->Init.NominalTimeSeg2 = 2;
+
+    HAL_NVIC_SetPriority(FDCAN2_IT0_IRQn, 5, 0);
+    HAL_NVIC_EnableIRQ(FDCAN2_IT0_IRQn);
+    return;
+  #endif
   /* USER CODE END FDCAN2_MspInit 0 */
 
   /** Initializes the peripherals clocks
