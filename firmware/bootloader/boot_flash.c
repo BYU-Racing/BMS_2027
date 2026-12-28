@@ -24,7 +24,7 @@ bool bflash_erase_page(uint32_t addr, BANK_NUM bank) {
     bank_base = BFLASH_BANK2_BASE;
   }
 
-  if (addr < bank_base || addr > bank_base + BFLASH_BANK_SIZE - 8) {
+  if (addr < bank_base || addr > bank_base + BFLASH_BANK_SIZE - EIGHT_BYTES) {
     return false;
   }
 
@@ -37,11 +37,11 @@ bool bflash_erase_page(uint32_t addr, BANK_NUM bank) {
 }
 
 bool bflash_write_64bits(uint32_t addr, bflashUnit unit, BANK_NUM bank) {
-  if (addr % 8 != 0) return false;
+  if (addr % EIGHT_BYTES != 0) return false;
 
   uint32_t bank_base = (bank == BANK_1) ? BFLASH_BANK1_BASE : BFLASH_BANK2_BASE;
 
-  if (addr < bank_base || addr > bank_base + BFLASH_BANK_SIZE - 8) {
+  if (addr < bank_base || addr > bank_base + BFLASH_BANK_SIZE - EIGHT_BYTES) {
     return false;
   }
 
@@ -52,8 +52,8 @@ bool bflash_write(uint32_t addr, const void* data, uint32_t length, BANK_NUM ban
   const uint8_t* src       = data;
   uint32_t       remaining = length;
 
-  for (uint32_t i = 0; i < length; i += 8, remaining -= 8) {
-    uint32_t num_bytes = remaining < 8 ? remaining : 8;
+  for (uint32_t i = 0; i < length; i += EIGHT_BYTES, remaining -= EIGHT_BYTES) {
+    uint32_t num_bytes = remaining < EIGHT_BYTES ? remaining : EIGHT_BYTES;
 
     bflashUnit unit;
     unit.full = UINT64_MAX;

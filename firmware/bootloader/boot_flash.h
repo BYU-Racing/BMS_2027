@@ -18,18 +18,19 @@
 #define BFLASH_BANK1_BASE 0x08000000UL
 #define BFLASH_BANK2_BASE 0x08040000UL
 #define BFLASH_BANK_SIZE 0x40000UL
-#define BFLASH_PAGE_SIZE 2048UL;
+#define BFLASH_PAGE_SIZE 2048UL
+#define EIGHT_BYTES 8U
 
 typedef struct {
     uint32_t magic;
     uint32_t hardware_id;
     uint32_t firmware_version_id;
-    uint32_t length_bytes;
+    uint32_t install_counter;
 
     uint8_t image_hash[32];
 
+    uint32_t length_bytes;
     uint32_t crc;
-    uint32_t padding;
 } FirmwareMetadata;
 
 typedef union {
@@ -52,7 +53,7 @@ extern "C" {
 bool bflash_erase_page(uint32_t addr, BANK_NUM bank);
 
 // Write a 64 bit segment to flash data @ addr
-bool bflash_write_64bits(uint32_t addr, bflashUnit unit, BANK_NUM bank);
+bool bflash_write_64bits(uint32_t addr, bflashUnit data, BANK_NUM bank);
 
 // Writes arbitrary length and type data to addr
 bool bflash_write(uint32_t addr, const void* data, uint32_t length, BANK_NUM bank);

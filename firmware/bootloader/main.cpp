@@ -2,10 +2,13 @@
 // Desc:      CAN Bootloader main.cpp
 // Author:    Blake Hill
 
+#include "CAN_message_t.h"
 #include "boot_flash.h"
 #include "bootloader.hpp"
+#include "bootldr_can_parse.hpp"
 #include "mbedtls/sha256.h"
 #include "stm32g4xx_hal.h"
+#include <cstdint>
 #include <cstring>
 
 volatile bool hash_success;
@@ -33,7 +36,28 @@ int main() {
     if (unlock_success) {
       erase_success = bflash_erase_page(PROG2_START, BANK_2) && bflash_erase_page(METADATA2_START, BANK_2);
       if (erase_success) {
-        write_success = bflash_write(PROG2_START, image, image_len, BANK_2);
+        write_success = true;
+
+        for(uint32_t i = 0; i < image_len; i += EIGHT_BYTES) {
+          CAN_message_t msg{};
+
+          uint32_t frame_id = i / 8;
+
+          msg.id = (BootCAN::BYU_RACING_CAN_IMAGEDATA_FRAME_ID << BootCAN::ID_SHIFT) | (BootCAN::FRAME_MASK & frame_id);
+          msg.flags.extended = true;
+          msg.len = 8;
+
+          uint32_t remaining = image_len - i;
+          uint32_t bytes = remaining < 8 ? remaining : 8;
+
+          memset(msg.buf, 0xFF, sizeof(msg.buf));
+          memcpy(msg.buf, image + i, bytes);
+
+          if(!BootCAN::parse_can(msg, bootloader)) {
+            write_success = false;
+            break;
+          }
+        }
       }
     }
   }

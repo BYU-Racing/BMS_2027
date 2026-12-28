@@ -4,6 +4,10 @@ target_sources(${CMAKE_PROJECT_NAME} PRIVATE
     main.cpp
     bootloader.cpp
     boot_flash.c
+    bootldr_can_parse.cpp
+    bootldr_ctrl.cpp
+
+    ${PROJECT_SOURCE_DIR}/app/can/can_bus.c
 
     ${PROJECT_SOURCE_DIR}/startup_stm32g474xx.s
     ${PROJECT_SOURCE_DIR}/Core/Src/system_stm32g4xx.c
@@ -12,6 +16,7 @@ target_sources(${CMAKE_PROJECT_NAME} PRIVATE
     ${PROJECT_SOURCE_DIR}/Drivers/STM32G4xx_HAL_Driver/Src/stm32g4xx_hal_cortex.c
     ${PROJECT_SOURCE_DIR}/Drivers/STM32G4xx_HAL_Driver/Src/stm32g4xx_hal_flash.c
     ${PROJECT_SOURCE_DIR}/Drivers/STM32G4xx_HAL_Driver/Src/stm32g4xx_hal_flash_ex.c
+    ${PROJECT_SOURCE_DIR}/Drivers/STM32G4xx_HAL_Driver/Src/stm32g4xx_hal_fdcan.c
 )
 
 target_include_directories(${CMAKE_PROJECT_NAME} PRIVATE
@@ -21,6 +26,7 @@ target_include_directories(${CMAKE_PROJECT_NAME} PRIVATE
     ${PROJECT_SOURCE_DIR}/Drivers/STM32G4xx_HAL_Driver/Inc/Legacy
     ${PROJECT_SOURCE_DIR}/Drivers/CMSIS/Device/ST/STM32G4xx/Include
     ${PROJECT_SOURCE_DIR}/Drivers/CMSIS/Include
+    ${PROJECT_SOURCE_DIR}/app/can
 )
 
 target_compile_definitions(${CMAKE_PROJECT_NAME} PRIVATE

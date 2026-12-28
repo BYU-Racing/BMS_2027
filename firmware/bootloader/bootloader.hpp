@@ -4,8 +4,12 @@
 
 #pragma once
 #include "boot_flash.h"
+#include "bootldr_ctrl.hpp"
+#include "CAN_message_t.h"
+#include <cstdint>
 
 constexpr uint32_t MAX_FIRMWARE_SIZE = 0x37000UL;
+constexpr uint32_t MAX_FRAME_ID = (MAX_FIRMWARE_SIZE / EIGHT_BYTES) - 1;
 
 constexpr uint32_t MAX_BOOTLOADER_SIZE = 0x8000;
 
@@ -37,14 +41,21 @@ class FlashGuard {
     FlashGuard& operator=(const FlashGuard&) = delete;
   
   private:
-    bool flash_unlocked;
+    bool flash_unlocked_;
 };
 
 class Bootloader {
   public:
+    // explicit Bootloader means you must explicitly create a Bootloader object; no copy-init or implicit conversion
     explicit Bootloader(BANK_NUM bank);
 
+    // Write to the metadata segment
     bool write_metadata(uint32_t hw_id, uint32_t fw_ver_id, uint32_t len_bytes, const uint8_t hash[32]);
+ 
+    // Write a data segment of new firmware image
+    bool write_image_data(uint32_t frame_id, bflashUnit unit);
+
+    bool erase_image();
 
     // Returns true if meta matches written metadata & crc is correct
     bool check_cur_metadata(const uint32_t addr, FirmwareMetadata meta);
@@ -55,13 +66,25 @@ class Bootloader {
     // Verifies that the image's hash matches that of the metadata's
     bool verify_firmware(const uint32_t addr);
 
+    void state_machine();
+
+    bool parse_can(const CAN_message_t& msg);
+
+    BootldrState get_state() const {
+      return state_;
+    }
+
   private:
-    BANK_NUM bank;
-    uint32_t metadata_addr;
-    uint32_t fw_addr_start;
-    FirmwareMetadata metadata{};
+    BANK_NUM bank_;
+    BootldrState state_;
+    uint32_t metadata_addr_;
+    uint32_t fw_addr_start_;
+    uint32_t meta_frames_received_; // Bitmask of received frames
+    uint32_t frames_to_write_;
+    uint32_t frames_written_;
+    FirmwareMetadata active_metadata_{};
+    FirmwareMetadata new_metadata_{};
 
     // Calculate crc of metadata
     uint32_t calculate_crc(const FirmwareMetadata* meta);
 };
-
