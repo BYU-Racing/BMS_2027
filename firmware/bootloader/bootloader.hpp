@@ -55,10 +55,8 @@ class Bootloader {
     // Write a data segment of new firmware image
     bool write_image_data(uint32_t frame_id, bflashUnit unit);
 
+    // Erases the image currently loaded in to bank_
     bool erase_image();
-
-    // Returns true if meta matches written metadata & crc is correct
-    bool check_cur_metadata(const uint32_t addr, FirmwareMetadata meta);
 
     // Verifies that meta in memory @ addr matches its own crc
     bool verify_metadata(const uint32_t addr);
@@ -66,13 +64,19 @@ class Bootloader {
     // Verifies that the image's hash matches that of the metadata's
     bool verify_firmware(const uint32_t addr);
 
+    // Runs the bootloader state machine
     void state_machine();
 
+    // Parses CAN msg and handles it
     bool parse_can(const CAN_message_t& msg);
 
     BootldrState get_state() const {
       return state_;
     }
+
+    /* ======== Testing Funcs ======== */
+    // Returns true if meta matches written metadata & crc is correct
+    bool check_cur_metadata(const uint32_t addr, FirmwareMetadata meta);
 
   private:
     BANK_NUM bank_;

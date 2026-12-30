@@ -31,7 +31,9 @@ bool Bootloader::parse_can(const CAN_message_t& msg) {
         return false;
       }
 
-      if (frame_id > BootCAN::META_FRAME_HASH4) {
+      using BootCAN::MetaFrame;
+
+      if (frame_id > MetaFrame::HASH_END) {
         return false;
       }
       
@@ -40,25 +42,20 @@ bool Bootloader::parse_can(const CAN_message_t& msg) {
       }
 
       switch (frame_id) {
-        case BootCAN::META_FRAME_IDS: {
+        case MetaFrame::IDS: {
           new_metadata_.hardware_id         = bytes_to_u32(msg.buf);
           new_metadata_.firmware_version_id = bytes_to_u32(msg.buf + 4);
           break;
         }
-        case BootCAN::META_FRAME_LEN: {
+        case MetaFrame::LENGTH: {
           new_metadata_.length_bytes = bytes_to_u32(msg.buf);
           break;
         }
-        case BootCAN::META_FRAME_HASH1:
-        case BootCAN::META_FRAME_HASH2:
-        case BootCAN::META_FRAME_HASH3:
-        case BootCAN::META_FRAME_HASH4: {
-          uint32_t offset = (EIGHT_BYTES * (frame_id - BootCAN::META_FRAME_HASH1));
+        default: {
+          uint32_t offset = (EIGHT_BYTES * (frame_id - MetaFrame::HASH_START));
           memcpy(new_metadata_.image_hash + offset, msg.buf, EIGHT_BYTES);
           break;
         }
-        default:
-          return false;
       }
 
       meta_frames_received_ |= (1U << frame_id);

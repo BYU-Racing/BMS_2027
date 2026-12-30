@@ -11,14 +11,14 @@
 #include "bootldr_can_parse.hpp"
 #include "bootloader.hpp"
 #include "can_buses.h"
+#include "fdcan.h"
 #include "mbedtls/sha256.h"
 #include "stm32g4xx_hal.h"
-#include "fdcan.h"
 #include <cstdint>
 #include <cstring>
 
-volatile bool hash_success = false;
-volatile bool verified_meta = false;
+volatile bool hash_success   = false;
+volatile bool verified_meta  = false;
 volatile bool verified_image = false;
 
 int main() {
@@ -30,8 +30,7 @@ int main() {
 
   can_bus_init(&DataCAN, &hfdcan2);
 
-  if (!can_bus_start(&DataCAN))
-    Error_Handler();
+  if (!can_bus_start(&DataCAN)) Error_Handler();
 
   Bootloader bootloader(BANK_2);
   const char image[]   = "this land confuses your mind";
@@ -49,10 +48,10 @@ int main() {
     bootloader.state_machine();
   }
 
-  for (uint32_t i = 0; i < 6; ++i) {
-    CAN_message_t msg{};
+  using BootCAN::MetaFrame;
 
-    uint32_t frame_id = i;
+  for (uint32_t frame_id = 0; frame_id <= MetaFrame::HASH_END; ++frame_id) {
+    CAN_message_t msg{};
 
     msg.id = (BootCAN::BYU_RACING_CAN_METADATA_FRAME_ID << BootCAN::ID_SHIFT) | (BootCAN::FRAME_MASK & frame_id);
     msg.flags.extended = true;
@@ -62,20 +61,17 @@ int main() {
 
     // Add in data
     switch (frame_id) {
-      case BootCAN::META_FRAME_IDS: {
+      case MetaFrame::IDS: {
         memcpy(msg.buf, &hw_id, sizeof(hw_id));
         memcpy(msg.buf + 4, &fw_ver_id, sizeof(fw_ver_id));
         break;
       }
-      case BootCAN::META_FRAME_LEN: {
+      case MetaFrame::LENGTH: {
         memcpy(msg.buf, &image_len, sizeof(image_len));
         break;
       }
-      case BootCAN::META_FRAME_HASH1:
-      case BootCAN::META_FRAME_HASH2:
-      case BootCAN::META_FRAME_HASH3:
-      case BootCAN::META_FRAME_HASH4: {
-        memcpy(msg.buf, hash + (frame_id - BootCAN::META_FRAME_HASH1) * EIGHT_BYTES, EIGHT_BYTES);
+      default: {
+        memcpy(msg.buf, hash + (frame_id - MetaFrame::HASH_START) * EIGHT_BYTES, EIGHT_BYTES);
       }
     }
 

@@ -87,15 +87,6 @@ bool Bootloader::erase_image() {
   return true;
 }
 
-bool Bootloader::check_cur_metadata(const uint32_t addr, FirmwareMetadata meta) {
-  if (!verify_metadata(addr)) {
-    return false;
-  }
-
-  FirmwareMetadata read_meta = bflash_read_metadata(addr);
-  return memcmp((const void*)&meta, (const void*)&read_meta, sizeof(FirmwareMetadata)) == 0;
-}
-
 bool Bootloader::verify_metadata(const uint32_t addr) {
   FirmwareMetadata read_meta = bflash_read_metadata(addr);
   return calculate_crc(&read_meta) == read_meta.crc;
@@ -118,6 +109,17 @@ bool Bootloader::verify_firmware(const uint32_t addr) {
   }
 
   return (memcmp(new_metadata_.image_hash, hash, 32) == 0);
+}
+
+/* ======== Testing Funcs ======== */
+
+bool Bootloader::check_cur_metadata(const uint32_t addr, FirmwareMetadata meta) {
+  if (!verify_metadata(addr)) {
+    return false;
+  }
+
+  FirmwareMetadata read_meta = bflash_read_metadata(addr);
+  return memcmp((const void*)&meta, (const void*)&read_meta, sizeof(FirmwareMetadata)) == 0;
 }
 
 /* ======== Private Funcs ======== */
