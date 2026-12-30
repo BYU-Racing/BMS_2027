@@ -19,10 +19,8 @@
     },
     "C_Cpp.formatting": "clangFormat",
     "C_Cpp.clang_format_style": "file",
-    "cmake.cmakePath": "cube-cmake",
-    "cmake.configureArgs": [
-        "-DCMAKE_COMMAND=cube-cmake"
-    ],
+    "cmake.cmakePath": "/opt/homebrew/bin/cmake",
+    "cmake.configureArgs": [],
     "cmake.preferredGenerators": [
         "Ninja"
     ],

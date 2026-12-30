@@ -121,6 +121,9 @@ void MX_FREERTOS_Init(void) {
   /* USER CODE END Init */
 
   /* USER CODE BEGIN RTOS_MUTEX */
+  #if defined(FW_BMS)
+    app_rtos_init();
+  #endif
   /* add mutexes, ... */
   /* USER CODE END RTOS_MUTEX */
 
