@@ -22,6 +22,13 @@ constexpr uint32_t METADATA2_START = PROG2_START + MAX_FIRMWARE_SIZE;
 constexpr uint32_t MAGIC = 0xBEEFCAFE;
 constexpr uint32_t PADDING = 0xFFFFFFFF;
 
+struct FirmwareSlot {
+  BANK_NUM bank;
+  uint32_t metadata_addr;
+  uint32_t fw_addr_start;
+  FirmwareMetadata metadata{};
+};
+
 typedef enum {
   SHA_256 = 0,
   SHA_224 = 1
@@ -47,7 +54,7 @@ class FlashGuard {
 class Bootloader {
   public:
     // explicit Bootloader means you must explicitly create a Bootloader object; no copy-init or implicit conversion
-    explicit Bootloader(BANK_NUM bank);
+    explicit Bootloader();
 
     // Write to the metadata segment
     bool write_metadata(uint32_t hw_id, uint32_t fw_ver_id, uint32_t len_bytes, const uint8_t hash[32]);
@@ -70,6 +77,9 @@ class Bootloader {
     // Parses CAN msg and handles it
     bool parse_can(const CAN_message_t& msg);
 
+    // Jump to application code
+    BootError jump_to_app();
+
     BootldrState get_state() const {
       return state_;
     }
@@ -79,15 +89,13 @@ class Bootloader {
     bool check_cur_metadata(const uint32_t addr, FirmwareMetadata meta);
 
   private:
-    BANK_NUM bank_;
     BootldrState state_;
-    uint32_t metadata_addr_;
-    uint32_t fw_addr_start_;
     uint32_t meta_frames_received_; // Bitmask of received frames
     uint32_t frames_to_write_;
     uint32_t frames_written_;
-    FirmwareMetadata active_metadata_{};
-    FirmwareMetadata new_metadata_{};
+    BootError error_;
+    FirmwareSlot active_slot_{};
+    FirmwareSlot update_slot_{};
 
     // Calculate crc of metadata
     uint32_t calculate_crc(const FirmwareMetadata* meta);

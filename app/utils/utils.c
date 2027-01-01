@@ -38,6 +38,7 @@ bool read_field(enum Order order, const uint8_t *data, size_t size, uint16_t *re
     default:
         return false;
     }
+    return false;
 }
 
 bool read_at(

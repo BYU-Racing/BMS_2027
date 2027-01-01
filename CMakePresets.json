@@ -33,6 +33,14 @@
             }
         },
         {
+            "name": "Blinky_BL_Test",
+            "inherits": "Blinky",
+            "cacheVariables": {
+                "BOARD": "nucleo_g474re",
+                "LINKER_SCRIPT": "STM32G474xx_APP_B.ld"
+            }
+        },
+        {
             "name": "Bms",
             "inherits": "Debug",
             "cacheVariables": {
@@ -83,6 +91,7 @@
             "configurePreset": "Release"
         },
         { "name": "Blinky",   "configurePreset": "Blinky" },
+        { "name": "Blinky_BL_Test",   "configurePreset": "Blinky_BL_Test" },
         { "name": "Bms",      "configurePreset": "Bms" },
         { "name": "QspiTest", "configurePreset": "QspiTest" },
         { "name": "QspiTest_dev", "configurePreset": "QspiTest_dev" },

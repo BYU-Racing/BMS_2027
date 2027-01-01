@@ -17,17 +17,16 @@ volatile bool hash_success = false;
 volatile bool verified_meta = false;
 volatile bool verified_image = false;
 
+void init_can();
+void init_backup_regs();
+
 int main() {
   HAL_Init();
   // Enable CRC peripheral clock
   __HAL_RCC_CRC_CLK_ENABLE();
 
-  MX_FDCAN2_Init();
-
-  can_bus_init(&DataCAN, &hfdcan2);
-
-  if (!can_bus_start(&DataCAN))
-    Error_Handler();
+  init_can();
+  init_backup_regs();
 
   // Look in flash to find active bank and inactive bank
   // Check option bytes for state to start bootloader in
@@ -40,6 +39,24 @@ int main() {
     can_bus_service(&DataCAN);
     bootloader.state_machine();
   }
+}
+
+void init_can() {
+  MX_FDCAN2_Init();
+
+  can_bus_init(&DataCAN, &hfdcan2);
+
+  if (!can_bus_start(&DataCAN))
+    Error_Handler();
+}
+
+void init_backup_regs() {
+  __HAL_RCC_PWR_CLK_ENABLE();
+  __HAL_RCC_RTCAPB_CLK_ENABLE();
+
+  HAL_PWR_EnableBkUpAccess();
+
+  while(!(PWR->CR1 & PWR_CR1_DBP)) {}
 }
 
 extern "C" void FDCAN2_IT0_IRQHandler(void) {

@@ -15,7 +15,11 @@
                 {
                     "imageFileName": "${workspaceFolder}/build/Bootloader/bootloader.elf"
                 }
-            ]
+            ],
+            "serverReset": "Connect under reset",
+            "serverInterfaceFrequency": "1000",
+            "serverLogFile": "${workspaceFolder}/stlink.log",
+            "verbose": true
         },
         {
             "type": "stlinkgdbtarget",

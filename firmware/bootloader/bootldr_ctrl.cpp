@@ -8,10 +8,34 @@
 #include "bootloader.hpp"
 #include "can_buses.h"
 
+/* ======= Control Helper Funcs ======= */
+
+BootMode get_boot_mode() {
+  if (TAMP->BKP0R == BootMode::UPDATE_IMAGE) {
+    return BootMode::UPDATE_IMAGE;
+  }
+
+  return BootMode::TRY_START_APP;
+}
+
+/* ======= Bootloader Funcs ======= */
+
 void Bootloader::state_machine() {
   switch (state_) {
     case BootldrState::INIT: {
-      state_ = BootldrState::RECEIVING_META; // temp
+      // verify/read two metadata segments, find the active one based on higher install counter, set the other to update
+      // if neither are verified, error
+
+      // BootMode mode = get_boot_mode();
+      // if (mode == BootMode::UPDATE_IMAGE) {
+      //   state_ = BootldrState::RECEIVING_META; // receive new image over CAN
+      // } else {
+      //   state_ = BootldrState::VERIFY_ACTIVE;
+      // }
+
+      new_metadata_.length_bytes = 0x9BD8;
+      state_ = BootldrState::APP_INIT;
+
       break;
     }
     case BootldrState::VERIFY_ACTIVE: {
@@ -74,7 +98,8 @@ void Bootloader::state_machine() {
       break;
     }
     case BootldrState::APP_INIT: {
-      // Jump to the application
+      error_ = jump_to_app();
+      state_ = BootldrState::ERROR;
       break;
     }
     case BootldrState::ERROR: {
@@ -82,4 +107,76 @@ void Bootloader::state_machine() {
       Error_Handler();
     }
   }
+}
+
+[[noreturn]] __attribute__((naked)) static void start_application(uint32_t msp, uint32_t reset_handler) {
+  __asm volatile("msr msp, r0  \n"
+                 "cpsie i      \n" // Restore interrupts
+                 "bx r1        \n");
+}
+
+BootError Bootloader::jump_to_app() {
+  if (new_metadata_.length_bytes < 8 || new_metadata_.length_bytes > MAX_FIRMWARE_SIZE) {
+    return BootError::INVALID_LEN;
+  }
+
+  // Read app vectors
+  const uint32_t* vectors   = reinterpret_cast<const uint32_t*>(fw_addr_start_);
+  uint32_t        app_msp   = vectors[0];
+  uint32_t        app_reset = vectors[1];
+
+  // Validate app vectors
+  if ((app_msp <= 0x20000000 || app_msp > 0x20020000) // msp is within stack 128 KiB
+      || (app_msp & 0x7U)                             // needs 8-byte alignment -- if(app_msp % 8 != 0)
+      || (!(app_reset & 0x1U)) // First bit indicates thumb instructions; Cortex-M4 only supports thumb instrs (32-bit
+                               // or 16-bit shorthand).
+  ) {
+    return BootError::INVALID_APP_VECT;
+  }
+
+  // Set entry addr
+  uint32_t entry = app_reset & ~0x1U;
+
+  if (entry < fw_addr_start_ || entry >= fw_addr_start_ + new_metadata_.length_bytes) {
+    return BootError::INVALID_APP_VECT;
+  }
+
+  // Stop CAN
+  if (!can_bus_stop(&DataCAN)) {
+    return BootError::CAN_ERR;
+  }
+
+  // Clear backup register from update request
+  TAMP->BKP0R = BootMode::TRY_START_APP;
+  if (TAMP->BKP0R != BootMode::TRY_START_APP) {
+    return BootError::BACKUP_REG_ERR;
+  }
+  HAL_PWR_DisableBkUpAccess();
+
+  // Disable interrupts
+  __disable_irq();
+
+  // Stop systick
+  SysTick->CTRL = 0;
+  SysTick->LOAD = 0;
+  SysTick->VAL  = 0;
+
+  // Disable and clear pending interrupts
+  constexpr uint32_t irq_reg_groups = (FMAC_IRQn / 32U) + 1U;
+
+  for (uint32_t i = 0; i < irq_reg_groups; ++i) {
+    NVIC->ICER[i] = 0xFFFFFFFF;
+    NVIC->ICPR[i] = 0xFFFFFFFF;
+  }
+
+  SCB->ICSR = SCB_ICSR_PENDSTCLR_Msk | SCB_ICSR_PENDSVCLR_Msk; // Clear interrupts for SysTick
+
+  // Change VTOR
+  SCB->VTOR = fw_addr_start_;
+
+  // Barriers
+  __DSB();
+  __ISB();
+
+  start_application(app_msp, app_reset);
 }

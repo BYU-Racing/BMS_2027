@@ -23,12 +23,15 @@ bool FlashGuard::unlocked() const {
 }
 
 // MARK: Bootloader
-Bootloader::Bootloader(BANK_NUM bank) : bank_(bank), state_(BootldrState::INIT) {
-  metadata_addr_ = (bank == BANK_1) ? METADATA1_START : METADATA2_START;
-  fw_addr_start_ = (bank == BANK_1) ? PROG1_START : PROG2_START;
+Bootloader::Bootloader() : state_(BootldrState::INIT) {
+  update_slot_.bank = BANK_2;
+  update_slot_.metadata_addr = METADATA2_START;
+  update_slot_.fw_addr_start = PROG2_START;
+
   meta_frames_received_ = 0;
   frames_to_write_ = 0;
   frames_written_ = 0;
+  error_ = BootError::NONE;
 }
 
 bool Bootloader::write_metadata(uint32_t hw_id, uint32_t fw_ver_id, uint32_t len_bytes, const uint8_t hash[32]) {
@@ -36,7 +39,7 @@ bool Bootloader::write_metadata(uint32_t hw_id, uint32_t fw_ver_id, uint32_t len
     .magic = MAGIC,
     .hardware_id = hw_id,
     .firmware_version_id = fw_ver_id,
-    .install_counter = active_metadata_.install_counter + 1,
+    .install_counter = active_slot_.metadata.install_counter + 1,
     .length_bytes = len_bytes,
   };
   memcpy(meta.image_hash, hash, sizeof(meta.image_hash));
@@ -47,14 +50,14 @@ bool Bootloader::write_metadata(uint32_t hw_id, uint32_t fw_ver_id, uint32_t len
     return false;
   }
 
-  if(!bflash_erase_page(metadata_addr_, bank_)) {
+  if(!bflash_erase_page(update_slot_.metadata_addr, update_slot_.bank)) {
     return false;
   }
 
-  if(!bflash_write(metadata_addr_, &meta, sizeof(meta), bank_)) {
+  if(!bflash_write(update_slot_.metadata_addr, &meta, sizeof(meta), update_slot_.bank)) {
     return false;
   }
-  new_metadata_ = meta;
+  update_slot_.metadata = meta;
   return true;
 }
 
@@ -68,8 +71,8 @@ bool Bootloader::write_image_data(uint32_t frame_id, bflashUnit data) {
     return false;
   }
   
-  uint32_t addr = fw_addr_start_ + (frame_id * EIGHT_BYTES);
-  return bflash_write_64bits(addr, data, bank_);
+  uint32_t addr = update_slot_.fw_addr_start + (frame_id * EIGHT_BYTES);
+  return bflash_write_64bits(addr, data, update_slot_.bank);
 }
 
 bool Bootloader::erase_image() {
@@ -79,7 +82,7 @@ bool Bootloader::erase_image() {
   }
 
   for(uint32_t i = 0; i < MAX_FIRMWARE_SIZE; i += BFLASH_PAGE_SIZE) {
-    if(!bflash_erase_page(fw_addr_start_ + i, bank_)) {
+    if(!bflash_erase_page(update_slot_.fw_addr_start + i, update_slot_.bank)) {
       return false;
     }
   }
@@ -93,7 +96,7 @@ bool Bootloader::verify_metadata(const uint32_t addr) {
 }
 
 bool Bootloader::verify_firmware(const uint32_t addr) {
-  uint32_t len = new_metadata_.length_bytes;
+  uint32_t len = update_slot_.metadata.length_bytes;
 
   if (len == 0 || len > MAX_FIRMWARE_SIZE) {
     return false;
@@ -108,7 +111,7 @@ bool Bootloader::verify_firmware(const uint32_t addr) {
     return false;
   }
 
-  return (memcmp(new_metadata_.image_hash, hash, 32) == 0);
+  return (memcmp(update_slot_.metadata.image_hash, hash, 32) == 0);
 }
 
 /* ======== Testing Funcs ======== */

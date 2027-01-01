@@ -34,6 +34,16 @@ bool can_bus_start(CanBus *bus)
   return true;
 }
 
+bool can_bus_stop(CanBus *bus) {
+  if (HAL_FDCAN_Stop(bus->hfdcan) != HAL_OK) {
+    return false;
+  }
+  if (HAL_FDCAN_DeInit(bus->hfdcan) != HAL_OK) {
+    return false;
+  }
+  return true;
+}
+
 bool can_bus_send(CanBus *bus, uint32_t id, const uint8_t *data, size_t len)
 {
   CAN_message_t message = {0};

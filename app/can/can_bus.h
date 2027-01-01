@@ -30,6 +30,8 @@ void can_bus_init(CanBus *bus, FDCAN_HandleTypeDef *hfdcan);
 
 bool can_bus_start(CanBus *bus);
 
+bool can_bus_stop(CanBus *bus);
+
 /* Queue a classic CAN data frame with an 11-bit ID and up to 8 payload bytes.
  * Returns true when the frame is accepted into the transmit queue.
  * Call the transmit functions for a bus from a single task. */
