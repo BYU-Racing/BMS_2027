@@ -13,6 +13,8 @@ add_library(bms_host STATIC sim.cpp hardware.cpp ${app}/tasks/app_bridge.cpp
 target_compile_definitions(bms_host PRIVATE FW_BMS)
 target_include_directories(bms_host PUBLIC . host ${app}/tasks ${app}/control ${app}/safety
     ${app}/can ${app}/can/generated ${app}/config ${repo}/devices/flash_chip)
+target_sources(bms_host PRIVATE ${repo}/devices/ltc6811/ltc6811.c host/rtos.cpp)
+target_include_directories(bms_host PUBLIC ${repo}/devices/ltc6811)
 add_executable(sitl scenarios.cpp)
 target_link_libraries(sitl PRIVATE bms_host)
 add_executable(sitl_example example.cpp)

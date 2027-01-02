@@ -5,6 +5,7 @@ extern "C" {
 #endif
 
 void app_init(); // Init the variables
+void app_rtos_init(); //Init rtos resources
 void app_activateLogging(); // Activates error logging writes to CAN lines
 void app_deactivateLogging(); // Deactives error logging writes
 

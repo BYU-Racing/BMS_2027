@@ -40,8 +40,9 @@ extern "C" void app_init() {
     }
 }
 
-// Mutex Creation
+// Initializies RTOS resources
 extern "C" void app_rtos_init(){
+  // Mutex Creation
   pack_mutex = osMutexNew(nullptr);
   // Checking if mutex creation failed
   if (pack_mutex == nullptr){

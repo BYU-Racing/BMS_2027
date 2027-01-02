@@ -7,6 +7,14 @@
             "intelliSenseMode": "macos-gcc-arm",
             "cStandard": "c11",
             "cppStandard": "c++17"
+        },
+        {
+            "name": "Host Mac",
+            "compileCommands": "${workspaceFolder}/build/HostTests/compile_commands.json",
+            "compilerPath": "/usr/bin/clang++",
+            "intelliSenseMode": "macos-clang-arm64",
+            "cStandard": "c11",
+            "cppStandard": "c++17"
         }
     ],
     "version": 4

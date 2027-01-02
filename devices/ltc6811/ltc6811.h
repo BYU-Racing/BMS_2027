@@ -6,6 +6,9 @@
 #include <stdbool.h>
 #include <stddef.h>
 #include <stdint.h>
+#ifdef __cplusplus 
+extern "C"{
+#endif
 
 // Hexadecimal Commands
 #define LTC6811_WRCFGA 0x0001u // Write configuration Register Group A
@@ -83,4 +86,7 @@ ltc6811_status_t ltc6811_read_register_chain(
   size_t data_capacity,
   uint32_t timeout_ms);
 
+#ifdef __cplusplus
+}
+#endif
 #endif

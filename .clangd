@@ -1,2 +1,7 @@
 CompileFlags:
   CompilationDatabase: build/Bms
+---
+If:
+  PathMatch: tests/.*
+CompileFlags:
+  CompilationDatabase: build/HostTests
